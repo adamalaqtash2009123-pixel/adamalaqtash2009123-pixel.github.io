@@ -97,8 +97,44 @@ body.open .toast,body.open .walk,body.open .stick{display:none}
 .loading.off{opacity:0;pointer-events:none}
 @media(max-height:480px){.walk{justify-self:start}.sheet{max-height:60dvh;max-width:420px;margin-inline-start:0}.top{max-width:460px;margin-inline-start:0}.dock{max-width:420px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ================= الكنوز وتخصيص الخيمة ================= */
+.loot{justify-self:start;display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--glass);font-size:14px;font-variant-numeric:tabular-nums}
+.loot span{display:inline-flex;align-items:center;gap:6px}
+.loot b{font-weight:600;direction:ltr}
+.loot svg,.row svg{width:17px;height:17px;color:var(--gold);display:block}
+body.open .loot{display:none}
+.row{display:flex;align-items:center;gap:8px}
+.row b{font-weight:600}
+.row .num{direction:ltr;color:var(--gold);font-variant-numeric:tabular-nums}
+.sheet h3{margin:2px 0 -4px;font-size:15px;font-weight:600;color:var(--mute)}
+.ghost{display:grid;place-items:center;min-height:48px;width:100%;border-radius:12px;border:1px solid var(--line);background:none;color:#ffe2a4;font-weight:600;text-decoration:none}
+.link{min-height:44px;border:0;background:none;color:var(--mute);font-size:14px;text-decoration:underline;text-underline-offset:4px;justify-self:center;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.tile{display:grid;justify-items:center;align-content:start;gap:4px;padding:6px 4px;border:2px solid transparent;border-radius:12px;background:rgba(255,255,255,.06);font-size:13px;line-height:1.35}
+.tile i{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;height:44px;border-radius:8px;background:rgba(255,255,255,.06) center/cover;font-style:normal;color:var(--gold)}
+.tile svg{width:26px;height:26px}
+.tile[aria-pressed=true]{border-color:var(--gold)}
+.tile.lock{grid-column:span 2;color:var(--mute)}
+.tile.lock i{color:inherit;background-color:transparent}
+.tile.lock svg{width:20px;height:20px}
+.shot{display:block;height:min(34dvh,340px);width:auto;max-width:100%;justify-self:center;border-radius:12px;-webkit-touch-callout:default}
+.sealed{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,201,94,.16);border:1px solid var(--gold)}
+.sealed svg{display:block;width:34px;height:38px}
+.sealed b{display:block;color:var(--gold)}
+.sealed span{font-size:14px}
+.seal{position:fixed;inset:0;margin:auto;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:20px;border-radius:22px;border:2px solid var(--gold);color:var(--ink);text-align:center;background:radial-gradient(90% 46% at 50% 14%,rgba(255,190,80,.34),transparent),#0c132e}
+.seal[open]{display:grid;gap:12px;animation:up .4s cubic-bezier(.2,.8,.2,1)}
+.seal::backdrop{background:rgba(4,7,20,.72)}
+.seal .x{position:absolute;top:10px;inset-inline-end:10px}
+.seal .art svg{width:88px;height:99px;margin:6px auto 0;display:block;filter:drop-shadow(0 0 22px rgba(255,190,80,.65))}
+.seal h2{margin:0;font:700 26px/1.3 "El Messiri",serif;color:var(--gold)}
+.seal p{margin:0;text-wrap:pretty}
+.seal .sm{color:var(--mute);font-size:14px}
+.seal .code{display:block;font:700 22px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.04em;padding:12px;border-radius:12px;background:#fff;color:#111;border:2px solid #111;user-select:all;-webkit-user-select:all}
+@media(max-height:480px){.tiles{grid-template-columns:repeat(5,1fr)}}
 </style>
-<script>DATA_URL="island-data.json?v=37d16d74"</script>
+<script>DATA_URL="island-data.json?v=37d16d74";LOOT_URL="data/treasures.json?v=7729abe7"</script>
 </head>
 <body>
 <div id="stage">
@@ -137,6 +173,8 @@ body.open .toast,body.open .walk,body.open .stick{display:none}
 
 <div class="loading" id="loading"><div><b>جزيرة الـ 1000 مسافر</b><span id="loadMsg">عم ننصب الخيام…</span></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
-<script src="scene.js?v=91b83255" defer></script>
+<script src="scene.js?v=53d8b042" defer></script>
+<script src="treasures.js?v=a16e2c61" defer></script>
+<script src="tent-style.js?v=427fe545" defer></script>
 </body>
 </html>

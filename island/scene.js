@@ -1515,6 +1515,8 @@ function frame(now){ if (!EXP.offline) tick(now); requestAnimationFrame(frame); 
 const E = i => document.getElementById(i), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const faceAz = Math.atan2(caveD.x, caveD.z), UP = new V3(0, 1, 0), _a = new V3(), _b = new V3(), _c = new V3();
 const uniq = n => String(n).replace(/^@/, '').toLowerCase();
+/* الإضافات (الكنوز وغيرها) ملفات مستقلة بـ tools/web/features، وبتشبك عالموقع من هون. إذا إضافة خربت، الجزيرة بتضل شغالة */
+const HOOK = {tick:[], pick:[], card:[], close:[]}, hook = (k, ...a) => HOOK[k].map(f => { try { return f(...a); } catch(e){ console.error('إضافة', k, e); return null; } });
 bottle.remove(bottle.userData.light);      // ضو زيادة بيثقّل الموبايل
 renderer.shadowMap.autoUpdate = false;
 // كل نخلة كانت 12 قطعة رسم، بتصير قطعتين
@@ -1610,6 +1612,7 @@ const depth = p => -_c.copy(p).applyMatrix4(camera.matrixWorldInverse).z;
 function pick(x, y){
   if (walk.on) walk.auto = false;
   for (const l of T.labels){ const u = l.userData; if (l.visible && u.a > .4 && u.box && x > u.box[0] - 4 && x < u.box[1] + 4 && y > u.box[2] - 6 && y < u.box[3] + 6) return openTent(u.it); }
+  if (hook('pick', x, y).some(Boolean)) return;
   let best = null, bs = 1e9;
   for (const it of T.items){ _b.copy(it.p).y += .38; const z = depth(_b); if (z < .5) continue; const q = toPx(_b, _a), rad = Math.max(24, .62*H2()/(2*z*Math.tan(camera.fov*Math.PI/360))), d = Math.hypot(q.x - x, q.y - y); if (d > rad || !tentSeen(it.p)) continue; const s = d + z*.4; if (s < bs){ bs = s; best = it; } }
   if (best) return openTent(best);
@@ -1647,12 +1650,13 @@ WEB.labels = dt => {
   const top = E('find').getBoundingClientRect().bottom + 4, bot = (E('sheet').hidden ? (walk.on ? ht : E('dock').getBoundingClientRect().top) : E('sheet').getBoundingClientRect().top) - 4;
   const at = (u, it, size) => { _b.copy(it.p).y += .84; u.z = depth(_b); if (u.z < .6) return null; const q = toPx(_b, _a), h = clamp(size/u.z, 21, 30), w = h*u.aspect; u.px = h; return u.box = box(q.x, q.y - 7 - h/2, w, h); };
   const put = (s, u, it) => { const h = u.px*u.z*f; s.position.copy(it.p).y += .84; s.position.addScaledVector(_up, (7 + u.px/2)*u.z*f); s.scale.set(h*u.aspect, h, 1); };
+  const BH = 27, ext = (r, it) => it.badge ? [Math.min(r[0], (r[0] + r[1])/2 - BH*it.badge.asp/2), Math.max(r[1], (r[0] + r[1])/2 + BH*it.badge.asp/2), r[2] - BH - 3, r[3]] : r;      // it.badge = شارة فوق الاسم (الإضافات بتحطها)
   let g = null; if (sel){ const u = goldSign.userData; u.aspect = u.asp; g = at(u, sel, 420); goldSign.visible = !!g; if (g){ u.px *= 1.22; g = u.box = box((g[0] + g[1])/2, (g[2] + g[3])/2 - 2, u.px*u.aspect, u.px); put(goldSign, u, sel); } }
   const lim = walk.on ? 17 : 62, L = T.labels, due = plan-- <= 0; if (due) plan = 5;
   if (due){
-    const C2 = []; for (const l of L){ const u = l.userData; u.tA = 0; const r = u.it !== sel && at(u, u.it, 330); if (r && u.z < lim && r[0] > 3 && r[1] < wt - 3 && r[2] > top && r[3] < bot) C2.push(l); }
-    C2.sort((a, b) => (a.userData.z - (a.userData.a > .5 ? 1.2 : 0)) - (b.userData.z - (b.userData.a > .5 ? 1.2 : 0)));
-    const put2 = g ? [g] : []; for (const l of C2){ const u = l.userData; if (put2.length > 44) break; if (put2.some(q => clash(u.box, q)) || !tentSeen(u.it.p)) continue; put2.push(u.box); u.tA = 1; }
+    const C2 = []; for (const l of L){ const u = l.userData; u.tA = 0; const r = u.it !== sel && !API.focus && at(u, u.it, 330); if (r && u.z < lim && r[0] > 3 && r[1] < wt - 3 && r[2] > top && r[3] < bot){ u.box = ext(r, u.it); C2.push(l); } }
+    const rank = u => u.z - (u.a > .5 ? 1.2 : 0) - (u.it.badge ? 99 : 0); C2.sort((a, b) => rank(a.userData) - rank(b.userData));
+    const put2 = g ? [ext(g, sel)] : []; for (const e of API.keep){ const r = e.getBoundingClientRect(); if (r.width) put2.push([r.left, r.right, r.top, r.bottom]); } for (const l of C2){ const u = l.userData; if (put2.length > 44) break; if (put2.some(q => clash(u.box, q)) || !tentSeen(u.it.p)) continue; put2.push(u.box); u.tA = 1; }
   }
   const k = Math.min(1, dt*10);
   for (const l of L){
@@ -1660,6 +1664,8 @@ WEB.labels = dt => {
     if (!u.tex){ u.tex = signTex(u.it.t.name, u.w).t; l.material.map = u.tex; l.material.needsUpdate = true; }
     if (!at(u, u.it, 330)){ l.visible = false; continue; } l.visible = true; l.material.opacity = u.a; put(l, u, u.it);
   }
+  for (const it of API.badged){ const b = it.badge.s, l = it === sel ? goldSign : L.find(l => l.userData.it === it), u = l && l.userData; b.visible = !!(l && l.visible); if (!b.visible) continue;
+    b.position.copy(it.p).y += .84; b.position.addScaledVector(_up, (7 + u.px + 3 + BH/2)*u.z*f); const q = toPx(b.position, _a).x, hw = BH*it.badge.asp/2 + 4; b.position.addScaledVector(_c.setFromMatrixColumn(camera.matrixWorld, 0), (clamp(q, hw, wt - hw) - q)*u.z*f); b.scale.set(BH*it.badge.asp*u.z*f, BH*u.z*f, 1); b.material.opacity = it === sel ? 1 : u.a; }
 };
 
 /* ---------- المشهد الثابت: بينحسب مرة وحدة ---------- */
@@ -1676,6 +1682,7 @@ WEB.world = (t, wall, dt, gk) => {
   hawk += dt*.26; const ctr = (T.duel && T.duel.peak) || new V3(PC.x, 10, PC.z), at = (a, o) => o.set(ctr.x + Math.cos(a)*11, ctr.y + 6.4 + Math.sin(a*1.7)*1.1, ctr.z + Math.sin(a)*9);
   falcon.visible = true; at(hawk, falcon.position); falcon.lookAt(at(hawk + .03, _a)); falcon.rotateZ(.3); const fl = Math.sin(hawk*2.3) > .1 ? Math.sin(wall*13)*.5 : .1 + Math.sin(wall*4)*.06; for (const q of falcon.userData.wings){ q.w.rotation.z = q.s*(fl + .08); q.tip.rotation.z = q.s*(fl*.6 - .1); }
   if (halo.visible){ const p = .5 + .5*Math.sin(wall*3.2); hg.material.opacity = .4 + .22*p; hg.scale.setScalar(4 + .5*p); ring.scale.setScalar(1 + .05*p); const q = (wall*.6) % 1; ring2.scale.setScalar(1 + q*.9); ring2.material.opacity = .6*(1 - q); beam.material.opacity = .11 + .05*p; beam.rotation.y = wall; }
+  hook('tick', dt, wall);
 };
 let boltAt = 7; WEB.sky = ts => { const F = flashes(); if (!F || !F.length || still) return ts; const e = U.uTime.value - boltAt; if (e > 1) boltAt = U.uTime.value + 8 + Math.random()*9; return e >= 0 && e <= 1 ? F[0][0] + e : ts; };
 
@@ -1727,7 +1734,7 @@ const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) 
 const KIT = {mountain:['أوتاد وركايز', 'جذوع خشب', 'سياج', 'هيكل خشب', 'سياج مزدوج'], beach:['أوتاد وحبال', 'جذوع وحبال مضاعفة', 'حبال متصالبة', 'سياج', 'سياج مزدوج']};
 const layersTxt = n => n === 0 ? 'خيمة جديدة' : n === 1 ? 'طبقة وحدة' : n === 2 ? 'طبقتين' : `${n} طبقات`;
 function sheet(...kids){ const s = E('sheet'); s.replaceChildren(...kids); s.hidden = true; void s.offsetWidth; s.hidden = false; s.scrollTop = 0; document.body.classList.add('open'); shiftTo = innerWidth > 900 ? 0 : (s.offsetHeight + 60 - (E('find').getBoundingClientRect().bottom))/2; }
-function closeSheet(keep){ if (E('sheet').hidden) return; E('sheet').hidden = true; document.body.classList.remove('open'); shiftTo = 0; select(null); if (keep !== true || location.search) history.replaceState(null, '', location.pathname); }
+function closeSheet(keep){ if (E('sheet').hidden) return; E('sheet').hidden = true; document.body.classList.remove('open'); shiftTo = 0; hook('close'); select(null); if (keep !== true || location.search) history.replaceState(null, '', location.pathname); }
 const closeBtn = () => { const b = el('button', 'x', '×'); b.type = 'button'; b.setAttribute('aria-label', 'إغلاق'); b.onclick = closeSheet; return b; };
 const linkOf = it => `${location.origin}${location.pathname}?user=${encodeURIComponent(uniq(it.t.name))}`;
 async function copy(s){ try { await navigator.clipboard.writeText(s); return true; } catch(_){ const a = el('textarea'); a.value = s; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch(_){} a.remove(); return ok; } }
@@ -1739,7 +1746,7 @@ function openTent(it, far){
   const K = KIT[it.beach ? 'beach' : 'mountain'].slice(0, it.lv); if (it.lv > 0 && (it.beach ? data.beachSupplyBoost : data.mountainWoodBoost)) K.push('ألواح خشب'); if (it.beach && data.beachWaveBarrier) K.push('حاجز الموج');
   row('مستوى الحماية الحالي', [el('dd', '', layersTxt(it.lv)), bars, el('p', 'sm', K.length ? K.join(' + ') : 'أول طبقة حماية بتوصل الحلقة الجاية')], 1);
   const b = el('button', 'cta', 'نسخ رابط خيمتي'); b.type = 'button'; b.onclick = async () => { const u = linkOf(it), ok = await copy(u); b.textContent = ok ? 'انتسخ الرابط' : u; if (ok) setTimeout(() => { b.textContent = 'نسخ رابط خيمتي'; }, 2200); };
-  sheet(h, dl, b); history.replaceState(null, '', '?user=' + encodeURIComponent(uniq(it.t.name)));
+  sheet(h, dl, ...hook('card', it).flat().filter(Boolean), b); history.replaceState(null, '', '?user=' + encodeURIComponent(uniq(it.t.name)));
 }
 const clean = v => uniq(String(v).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\s]/g, '').replace(/^(https?:\/\/)?(www\.)?(instagram|youtube)\.com\//i, '').replace(/[/?#].*$/, ''));
 const near2 = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; let p = Array.from({length:b.length + 1}, (_, i) => i); for (let i = 1; i <= a.length; i++){ const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(p[j] + 1, n[j-1] + 1, p[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); p = n; } return p[b.length]; };
@@ -1777,11 +1784,15 @@ function start(){
   const stat = E('stat'), num = (n, s) => [el('b', '', n), s]; stat.append(...num(c.all, ' مسافر'), el('i', '', '|'), ...(data.daysLeft > 0 ? ['باقي ', el('b', '', daysTxt(data.daysLeft)), ' للعاصفة'] : ['العاصفة اليوم!']));
   const fonts = document.fonts ? Promise.all(['700 40px "Readex Pro"'].map(f => document.fonts.load(f))) : Promise.resolve();
   Promise.race([fonts, new Promise(r => setTimeout(r, 2500))]).catch(() => {}).then(() => {
-    buildTravelers(); palms.forEach(q => { q.g.visible = true; }); resize(); const v = view('all'); Object.assign(S, {r:v.r*1.3, az:v.az + .7, pol:v.pol - .12}); S.t.copy(v.t); lensKey = '';
+    buildTravelers(); palms.forEach(q => { q.g.visible = true; }); plug(); resize(); const v = view('all'); Object.assign(S, {r:v.r*1.3, az:v.az + .7, pol:v.pol - .12}); S.t.copy(v.t); lensKey = '';
     requestAnimationFrame(n => { last = n; frame(n); E('loading').classList.add('off'); const q = new URLSearchParams(location.search).get('user'); idle = false; go(v, 2.6);
       if (q) setTimeout(() => search(q), still ? 0 : 900); else setTimeout(() => { if (mode === 'all' && !sel) { idle = !fly; say('اسحب لتلف، قرّب بإصبعين، واضغط على أي خيمة', 6); } }, 2900); });
   });
 }
+/* ---------- الإضافات ---------- */
+const API = {keep:[], badged:[], focus:false, THREE, scene, camera, renderer, canvas, sky, palms, H, islandR, PC, caveD, caveX, gAt, rng, clamp, sm, lerp, mergeGeo, rod, canTex, rr, GLOWW, TS, SAFE:E('find'),
+  T:() => T, S, walk, hook:(k, f) => HOOK[k].push(f), E, el, say, sheet, closeSheet, closeBtn, openTent, select, go, mk, nearTent, copy, uniq, linkOf, resize:() => { resize(); lensKey = ''; }, halo, goldSign};
+function plug(){ const Q = window.JAZIRA_FEATURES || [], run = f => { try { f(API); } catch(e){ console.error('إضافة', f.name, e); } }; Q.forEach(run); window.JAZIRA_FEATURES = {push:run}; }
 window.jazira = {S, T:() => T, WEB, walk, renderer, search, jump, data:() => data};
 start();
 
