@@ -4,7 +4,7 @@ const WEB = {dpr:Math.min(window.devicePixelRatio || 1, 1.75), data:null, still:
 const $ = i => document.getElementById(i) || (GHOST[i] = GHOST[i] || document.createElement('div'));
 const oops = m => { document.getElementById('loadMsg').textContent = m; };
 if (!window.THREE) return oops('النت ضعيف، حدّث الصفحة وجرّب كمان مرة');
-fetch('island-data.json', {cache:'no-cache'}).then(r => { if (!r.ok) throw r.status; return r.json(); }).then(d => {
+fetch(window.DATA_URL).then(r => { if (!r.ok) throw r.status; return r.json(); }).then(d => {
   WEB.data = d; const gl = document.createElement('canvas').getContext('webgl'); if (!gl) return oops('متصفحك ما بيدعم العرض ثلاثي الأبعاد، افتح الرابط من كروم أو سفاري');
   boot();
 }).catch(e => { console.error(e); oops('صار خطأ بالتحميل، حدّث الصفحة'); });
