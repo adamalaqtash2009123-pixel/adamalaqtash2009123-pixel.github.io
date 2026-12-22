@@ -14,17 +14,11 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(box)); } cat
 /* ---------- الأشكال ---------- */
 const ball = (r, x, y, z, d = 0) => new THREE.IcosahedronGeometry(r, d).translate(x, y, z), tor = (R, r, a, x, y, z, rz = 0) => new THREE.TorusGeometry(R, r, 5, 14, a).rotateZ(rz).translate(x, y, z);
 const cone = (r, h, x, y, z, n = 6) => new THREE.ConeGeometry(r, h, n).translate(x, y, z);
-const roll = (c, c2) => [[new THREE.CylinderGeometry(.1, .1, .42, 9).rotateZ(Math.PI/2).translate(0, .1, 0), c], [new THREE.CylinderGeometry(.106, .106, .05, 9).rotateZ(Math.PI/2).translate(-.12, .1, 0), c2], [new THREE.CylinderGeometry(.106, .106, .05, 9).rotateZ(Math.PI/2).translate(.12, .1, 0), c2], [new THREE.BoxGeometry(.4, .015, .16).translate(0, .012, .13), c]];
 const SHAPE = {
   anchor:[[rod([0, .06, 0], [0, .46, 0], .028), '#a9bccb'], [tor(.055, .016, Math.PI*2, 0, .52, 0), '#d3dee6'], [rod([-.13, .41, 0], [.13, .41, 0], .02), '#7a4a2c'], [tor(.18, .027, Math.PI, 0, .23, 0, Math.PI), '#a9bccb'], [cone(.05, .11, -.19, .27, 0, 4), '#b5633a'], [cone(.05, .11, .19, .27, 0, 4), '#d3dee6']],
   lightning_stake:[[rod([0, -.12, 0], [0, .3, 0], .012, .03), '#c9962e'], [rod([-.05, .3, 0], [.04, .38, 0], .017), '#ffd45e'], [rod([.04, .38, 0], [-.04, .41, 0], .017), '#ffd45e'], [rod([-.04, .41, 0], [.05, .52, 0], .015, .004), '#ffe79a'], [tor(.045, .012, Math.PI*2, 0, .27, 0), '#ffd45e']],
   eternal_flame:[[new THREE.CylinderGeometry(.12, .07, .08, 7).translate(0, .04, 0), '#3b342e'], [cone(.085, .24, 0, .19, 0, 6), '#ff6a1c'], [cone(.05, .16, .035, .15, .035, 5), '#ffb02e'], [ball(.07, 0, .1, 0), '#ff8a24']],
-  cloth_sunset:roll('#f07a3c', '#6d2f6b'), cloth_night:roll('#25306e', '#e9e3ff'), cloth_sea:roll('#1fb5ad', '#d5fff6'), cloth_desert:roll('#d9a441', '#7d4f1d'), cloth_emerald:roll('#1c8f56', '#f2d27a'),
-  add_flag:[[rod([0, -.05, 0], [0, .46, 0], .014), '#6b4526'], [new THREE.BoxGeometry(.22, .13, .015).translate(.12, .38, 0), '#e8482f'], [ball(.025, 0, .47, 0), '#ffd45e']],
-  add_lights:[[tor(.12, .012, Math.PI*2, 0, .13, 0), '#3a2a1a'], ...[0, 1, 2, 3, 4, 5].map(i => [ball(.034, Math.cos(i*1.047)*.12, .13 + Math.sin(i*1.047)*.12, .01), ['#ffd45e', '#ff7b54', '#7fe0c3'][i%3]])],
-  add_lantern:[[new THREE.CylinderGeometry(.07, .08, .03, 6).translate(0, .015, 0), '#33414f'], [new THREE.CylinderGeometry(.055, .055, .15, 6).translate(0, .105, 0), '#5fc4ff'], [cone(.08, .07, 0, .215, 0, 6), '#33414f'], [tor(.035, .008, Math.PI*2, 0, .275, 0), '#8fa3b5']],
-  add_rug:[...roll('#a8283a', '#f2d27a').slice(0, 3), [new THREE.BoxGeometry(.4, .015, .2).translate(0, .012, .15), '#a8283a'], [new THREE.BoxGeometry(.4, .017, .03).translate(0, .013, .22), '#f2d27a']],
-  add_royal:[[new THREE.OctahedronGeometry(.1).scale(1, 1.25, .5).translate(0, .14, 0), '#6d3fb0'], [tor(.115, .014, Math.PI*2, 0, .14, 0), '#ffd45e'], ...[-1, 0, 1].map(i => [cone(.026, .07, i*.06, .285 - Math.abs(i)*.02, 0, 4), '#ffd45e'])]
+  ...A.LOOT      // كنوز الزينة العشرة مشتركة مع الريل (index.html)
 };
 const NAMES = {cloth_sunset:'قماش الغروب', cloth_night:'قماش الليل والنجوم', cloth_sea:'صبغة البحر الفيروزي', cloth_desert:'قماش الصحراء الذهبي', cloth_emerald:'قماش الزمرد', add_flag:'علم فوق الخيمة', add_lights:'أضواء زينة معلّقة', add_lantern:'فانوس أزرق', add_rug:'سجادة قدام الخيمة', add_royal:'نقشة ملكية'};
 const GLOW = {anchor:0xa8d8ff, lightning_stake:0xffdf7a, eternal_flame:0xff8a3a};

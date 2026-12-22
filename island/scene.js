@@ -54,7 +54,7 @@ function sanitize(d){
     platform: (t && (t.platform === 'instagram' || t.platform === 'youtube')) ? t.platform : undefined,
     location: normLoc(t && t.location) || 'beach',
     joinedDay: parseInt(t && t.joinedDay) || 0,
-    spot: t && SPOT_AT[t.spot] ? t.spot : undefined, near: t && Array.isArray(t.near) ? t.near.map(n => String(n).toLowerCase()) : undefined
+    spot: t && SPOT_AT[t.spot] ? t.spot : undefined, look: t && t.look && typeof t.look === 'object' ? {cloth:String(t.look.cloth || ''), add:Array.isArray(t.look.add) ? t.look.add.map(String) : []} : undefined, near: t && Array.isArray(t.near) ? t.near.map(n => String(n).toLowerCase()) : undefined
   })).filter((t, i, a) => t.name && a.findIndex(u => u.name.toLowerCase() === t.name.toLowerCase() && u.platform === t.platform) === i);
   for (const k of ['captions','captionsStorm'])
     o[k] = (Array.isArray(o[k]) ? o[k] : clone(DEFAULT[k])).map(c => Object.assign({from:+c.from||0, to:+c.to||0, text:String(c.text||'')}, c.say ? {say:String(c.say)} : {}, c.sfx ? {sfx:String(c.sfx)} : {}));
@@ -84,11 +84,13 @@ const chestDay = () => daily() && data.event === 'chest';
 const caveDay = () => daily() && data.event === 'cave';
 const supplyDay = () => daily() && data.event === 'supply';
 // event:"duel" = قصة اليوم الرابع (غيوم سودا، مناطق محمية، الشط ضد الجبل)
-const duelDay = () => daily() && data.event === 'duel';
+const duelDay = () => daily() && (data.event === 'duel' || data.event === 'game');
+// event:"game" = اليوم الخامس (نفس شبكة الخيام، بمشاهد ثانية)
+const GD = DEFAULT.event === 'game';
 const bigDay = () => supplyDay() || duelDay();      // نفس توزيع الخيام وترتيب الأسماء
 const story = () => chestDay() || caveDay() || bigDay();
 // السيناريو مكتوب على ثواني مرجعية، وهاي بتحوّله للثواني الحقيقية حسب beats (توقيت الصوت)
-const baseT = o => o.event === 'chest' ? [0, 3, 6, 10, 14, 19] : o.event === 'cave' ? [0, 3, 6, 12, 16, 21] : o.event === 'supply' ? [0, 3, 7, 10, 16, 19, 22] : o.event === 'duel' ? [0, 6.2, 14.2, 26.75, 29.5, 36.4] : [0, 3, 6, 10, 15.5];
+const baseT = o => o.event === 'chest' ? [0, 3, 6, 10, 14, 19] : o.event === 'cave' ? [0, 3, 6, 12, 16, 21] : o.event === 'supply' ? [0, 3, 7, 10, 16, 19, 22] : o.event === 'game' ? [0, 7.65, 15.85, 22.12, 30.12, 40.1, 46.5] : o.event === 'duel' ? [0, 6.2, 14.2, 26.75, 29.5, 36.4] : [0, 3, 6, 10, 15.5];
 function rt(x){
   const D = data.duration, A = baseT(data), n = A.length - 1, B = data.beats ? [0, ...data.beats, D] : A.map(a => a*D/A[n]);
   let i = 0; while (i < n - 1 && x > A[i+1]) i++;
@@ -522,13 +524,21 @@ const LAYERS4 = (() => {
   return {mountain:[[{g:peg, drop:1.3}, {g:brace, drop:1.2}], [{g:logs, drop:1.8}], [{g:f1, drop:1.5}], [{g:frame, drop:1.6}], [{g:f2, drop:1.5}]],
           beach:[[{g:pegs, drop:1.3}, {g:ropes, drop:0, rope:1}], [{g:logs, drop:1.8}, {g:rope2, drop:0, rope:1}], [{g:cross, drop:0, rope:1}], [{g:f1, drop:1.5}], [{g:f2, drop:1.5}]]};
 })();
+// اليوم الخامس: طوب وحديد خفيف للجبل. صف طوب واطي فيه فراغات ودعامات رفاع، مش سور ولا قلعة
+const BRICK = (() => {
+  const cs = ['#c8573a', '#d96c49', '#b54a30', '#e07e58'], bk = (x, y, z, ry, i) => [new THREE.BoxGeometry(.3, .13, .16).rotateY(ry).translate(x, y, z), cs[i%4]], L = [];
+  for (const s of [-1, 1]){ for (let i = 0; i < 3; i++) L.push(bk(s*(.5 + i*.33), .07, 1.5, 0, i + (s > 0 ? 1 : 0))); for (let i = 0; i < 2; i++) L.push(bk(s*(.84 + i*.33), .21, 1.5, 0, i + 2)); for (let i = 0; i < 4; i++) L.push(bk(s*1.24, .07, 1.3 - i*.34, Math.PI/2, i)); }
+  const ir = '#a9b6c4', dk = '#5d6a78', I = []; for (const s of [-1, 1]) I.push([rod([s*1.12, -.2, 1.3], [s*.1, 1.42, 1.02], .032), ir], [rod([s*1.12, -.2, -1.1], [s*.1, 1.42, -.95], .032), dk]); I.push([rod([-.62, .62, 1.17], [.62, .62, 1.17], .024), dk], [new THREE.OctahedronGeometry(.075).translate(0, 1.42, 1.02), '#dfe7ee']);
+  return [{g:mergeGeo(L), drop:1.6, at:37 + 8.15}, {g:mergeGeo(I), drop:1.9, at:37 + 8.7}];
+})();
 const boostMat = new THREE.MeshStandardMaterial({vertexColors:true, flatShading:true, roughness:.85, emissive:0xffa030, emissiveIntensity:.2});
 const guardMat = new THREE.MeshStandardMaterial({vertexColors:true, flatShading:true, roughness:.9, emissive:0x5a3210, emissiveIntensity:.22});
 const ropeMat = new THREE.MeshStandardMaterial({vertexColors:true, flatShading:true, roughness:1, emissive:0xb08a50, emissiveIntensity:.5});
 function buildGuards(items, group){
   const out = [];
   const sets = data.day >= 4 ? [[LAYERS4.mountain, items.filter(it => !it.beach)], [LAYERS4.beach, items.filter(it => it.beach)]] : [[LAYERS, items]];
-  if (data.day >= 4 && data.mountainWoodBoost){ const own = items.filter(it => !it.beach && it.lv > 0); if (own.length){ const m = new THREE.InstancedMesh(BOOST[0].g, guardMat, own.length); m.castShadow = true; m.frustumCulled = false; group.add(m); out.push({m, own, L:-9, k:0, drop:1.9, at:duelDay() ? 18.35 : -9}); } }      // ألواح خشب لخيام الجبل
+  if (data.day >= 4 && data.mountainWoodBoost){ const own = items.filter(it => !it.beach && it.lv > 0); if (own.length){ const m = new THREE.InstancedMesh(BOOST[0].g, guardMat, own.length); m.castShadow = true; m.frustumCulled = false; group.add(m); out.push({m, own, L:-9, k:0, drop:1.9, at:duelDay() ? 18.35 : -9}); } }
+  if (data.day >= 5 && data.mountainBrickIronLight){ const own = items.filter(it => !it.beach); if (own.length) for (const q of BRICK){ const m = new THREE.InstancedMesh(q.g, guardMat, own.length); m.castShadow = true; m.frustumCulled = false; group.add(m); out.push({m, own, L:-9, k:0, drop:q.drop, at:q.at}); } }      // ألواح خشب لخيام الجبل
   for (const [LY, all] of sets) LY.forEach((parts, L) => { const own = all.filter(it => it.lv > L); if (!own.length) return;
     parts.forEach((pt, k) => { const m = new THREE.InstancedMesh(pt.g, pt.rope ? ropeMat : guardMat, own.length); m.castShadow = true; m.frustumCulled = false; group.add(m); out.push({m, own, L, k, drop:pt.drop}); }); });
   return out;
@@ -650,6 +660,7 @@ function canTex(w, h, draw){ const c = document.createElement('canvas'); c.width
 const GLOWW = canTex(128, 128, (x) => { const g = x.createRadialGradient(64,64,0,64,64,64); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.2,'rgba(255,255,255,.6)'); g.addColorStop(.5,'rgba(255,255,255,.16)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0,0,128,128); });
 const glowS = (col, sx, sy, op) => { const g = new THREE.Sprite(new THREE.SpriteMaterial({map:GLOWW, color:col, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, opacity:op})); g.scale.set(sx, sy, 1); return g; };
 const CAVE_C = 0x63dcff, caveD = new V3(chestP.x - PC.x, 0, chestP.z - PC.z).normalize(), caveX = new V3(caveD.z, 0, -caveD.x);
+if (GD){ const a = HERO_A - .44; chestP.copy(bp(a, .9)); chestP.y = Math.max(chestP.y, 0) + .02; chestO.set(Math.cos(a), 0, Math.sin(a)); chestT.set(-Math.sin(a), 0, Math.cos(a)); }      // صفوف الشط صارت أعرض، فالصندوق انزاح لطرفها
 const caveP = new V3(PC.x + caveD.x*13, 0, PC.z + caveD.z*13); caveP.y = H(caveP.x, caveP.z) - .25;
 const mapTex = canTex(1024, 720, (x, w, h) => {
   const r = rng(7), edge = []; for (let i = 0; i < 64; i++){ const u = i/64*4, k = Math.floor(u), f = u - k, j = () => (r() - .5)*16; edge.push(k === 0 ? [30 + f*(w-60), 30 + j()] : k === 1 ? [w - 30 + j(), 30 + f*(h-60)] : k === 2 ? [w - 30 - f*(w-60), h - 30 + j()] : [30 + j(), h - 30 - f*(h-60)]); }
@@ -709,7 +720,7 @@ const boltTex = canTex(256, 512, (x) => { const r = rng(4); x.strokeStyle = '#ff
 const bolts = [-1, 1].map(k => { const b = new THREE.Sprite(new THREE.SpriteMaterial({map:boltTex, color:0xdce9ff, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, fog:false})); b.scale.set(k*80, 165, 1); b.position.copy(caveD).multiplyScalar(-430).addScaledVector(caveX, k > 0 ? 62 : -70).setY(165); b.visible = false; scene.add(b); return b; });
 const farFlash = [[14.42, 0], [15.15, 1]];     // مع «ضايل … أيام بس»
 const flashK = (t, at) => { const e = t - at; return e < 0 || e > .7 ? 0 : Math.max(0, 1 - e/.14) + .7*Math.max(0, 1 - Math.abs(e - .26)/.1) + .35*Math.max(0, 1 - Math.abs(e - .5)/.12); };
-const flashes = () => caveDay() ? farFlash : supplyDay() ? [[17.75, 0], [16.75, 1]] : duelDay() ? [[.5, 0], [4.75, 1], [5.35, 0], [12.9, 1], [16.5, 0], [20.35, 1], [27.95, 1], [31.72, 0], [31.86, 1]] : null;
+const flashes = () => caveDay() ? farFlash : supplyDay() ? [[17.75, 0], [16.75, 1]] : GD ? [[.35, 0], [1.1, 1], [5.6, 0], [6.5, 1], [17.1, 1], [17.6, 0], [18.62, 1], [19.3, 0], [33.2, 1], [34.6, 0], [36.4, 1], [37.35, 0], [39.0, 1], [43, 0]].map(q => [q[0] + 37, q[1]]) : duelDay() ? [[.5, 0], [4.75, 1], [5.35, 0], [12.9, 1], [16.5, 0], [20.35, 1], [27.95, 1], [31.72, 0], [31.86, 1]] : null;
 function farLightning(t){ let f = 0; const F = flashes(), low = supplyDay(), dl = duelDay(); bolts.forEach((b, i) => { b.position.y = dl ? 100 : low ? 118 : 165; const k = !F ? 0 : dl ? Math.max(...F.map(q => q[1] === i ? flashK(t, q[0]) : 0)) : flashK(t, rt(F[i][0])); b.visible = k > .01; b.material.opacity = Math.min(1, k); f = Math.max(f, k); }); return f*.42; }
 function updateCave(t, wall){
   const c3 = caveDay(), later = daily() && !c3 && !!data.caveDiscovered;
@@ -727,6 +738,76 @@ function updateCave(t, wall){
   const P = m.m.geometry.attributes.position; for (let i = 0; i < P.count; i++){ const x = m.b[i*3], q = x/1.45; P.setXYZ(i, x*(.07 + .93*un), m.b[i*3+1] + .05*Math.sin(q*3 + wall*2)*un, .12*Math.cos(q*2.2 + wall*1.6)*un); } P.needsUpdate = true;
   m.m.material.opacity = 1 - out*.7; m.g.material.opacity = (.6 + .15*Math.sin(wall*3))*up1; m.g.scale.set(2.4 + 4*un, 5, 1);
 }
+
+/* ================= الكنوز وشكل الخيمة =================
+   مشترك بين الريل والموقع: أشكال الكنوز، وقماش وإضافات الخيمة. travelers[].look = {"cloth":"cloth_sea","add":["add_flag"]} بيلبّس خيمة المسافر تصميمه (data/looks.json). */
+const orb = (r, x, y, z, d = 0) => new THREE.IcosahedronGeometry(r, d).translate(x, y, z), hoop = (R, r, a, x, y, z, rz = 0) => new THREE.TorusGeometry(R, r, 5, 14, a).rotateZ(rz).translate(x, y, z), tip = (r, h, x, y, z, n = 6) => new THREE.ConeGeometry(r, h, n).translate(x, y, z);
+const roll = (c, c2) => [[new THREE.CylinderGeometry(.1, .1, .42, 9).rotateZ(Math.PI/2).translate(0, .1, 0), c], [new THREE.CylinderGeometry(.106, .106, .05, 9).rotateZ(Math.PI/2).translate(-.12, .1, 0), c2], [new THREE.CylinderGeometry(.106, .106, .05, 9).rotateZ(Math.PI/2).translate(.12, .1, 0), c2], [new THREE.BoxGeometry(.4, .015, .16).translate(0, .012, .13), c]];
+const LOOT = {
+  cloth_sunset:roll('#f07a3c', '#6d2f6b'), cloth_night:roll('#25306e', '#e9e3ff'), cloth_sea:roll('#1fb5ad', '#d5fff6'), cloth_desert:roll('#d9a441', '#7d4f1d'), cloth_emerald:roll('#1c8f56', '#f2d27a'),
+  add_flag:[[rod([0, -.05, 0], [0, .46, 0], .014), '#6b4526'], [new THREE.BoxGeometry(.22, .13, .015).translate(.12, .38, 0), '#e8482f'], [orb(.025, 0, .47, 0), '#ffd45e']],
+  add_lights:[[hoop(.12, .012, Math.PI*2, 0, .13, 0), '#3a2a1a'], ...[0, 1, 2, 3, 4, 5].map(i => [orb(.034, Math.cos(i*1.047)*.12, .13 + Math.sin(i*1.047)*.12, .01), ['#ffd45e', '#ff7b54', '#7fe0c3'][i%3]])],
+  add_lantern:[[new THREE.CylinderGeometry(.07, .08, .03, 6).translate(0, .015, 0), '#33414f'], [new THREE.CylinderGeometry(.055, .055, .15, 6).translate(0, .105, 0), '#5fc4ff'], [tip(.08, .07, 0, .215, 0, 6), '#33414f'], [hoop(.035, .008, Math.PI*2, 0, .275, 0), '#8fa3b5']],
+  add_rug:[...roll('#a8283a', '#f2d27a').slice(0, 3), [new THREE.BoxGeometry(.4, .015, .2).translate(0, .012, .15), '#a8283a'], [new THREE.BoxGeometry(.4, .017, .03).translate(0, .013, .22), '#f2d27a']],
+  add_royal:[[new THREE.OctahedronGeometry(.1).scale(1, 1.25, .5).translate(0, .14, 0), '#6d3fb0'], [hoop(.115, .014, Math.PI*2, 0, .14, 0), '#ffd45e'], ...[-1, 0, 1].map(i => [tip(.026, .07, i*.06, .285 - Math.abs(i)*.02, 0, 4), '#ffd45e'])]
+};
+const CLOTHS = ['cloth_sunset', 'cloth_night', 'cloth_sea', 'cloth_desert', 'cloth_emerald'], ADDS = ['add_flag', 'add_lights', 'add_lantern', 'add_rug', 'add_royal'];
+const grad = (x, w, h, ...c) => { const g = x.createLinearGradient(0, 0, 0, h); c.forEach((k, i) => g.addColorStop(i/(c.length - 1), k)); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+const wavy = (x, w, y, a, n, c, lw) => { x.beginPath(); for (let i = 0; i <= w; i += 4) x.lineTo(i, y + Math.sin(i/w*Math.PI*2*n)*a); x.strokeStyle = c; x.lineWidth = lw; x.stroke(); };
+const star = (x, X, Y, r) => { x.beginPath(); for (let i = 0; i < 8; i++){ const q = i%2 ? r*.38 : r, a = i*Math.PI/4; x.lineTo(X + Math.cos(a)*q, Y + Math.sin(a)*q); } x.closePath(); x.fill(); };
+const DRAW = {
+  none:(x, w, h) => grad(x, w, h, '#f7e8c8', '#e2c48c'),
+  cloth_sunset:(x, w, h) => { grad(x, w, h, '#5b2a6e', '#c8425a', '#ff8a3c', '#ffc95e'); x.fillStyle = '#ffe9a8'; for (const X of [w*.25, w*.75]){ x.beginPath(); x.arc(X, h*.72, 44, Math.PI, 0); x.fill(); } for (const [y, c] of [[.74, '#b8324f'], [.82, '#8c2a62'], [.9, '#5b2a6e']]){ x.fillStyle = c; x.fillRect(0, h*y, w, 10); } },
+  cloth_night:(x, w, h) => { grad(x, w, h, '#0d1440', '#26348c', '#5a4bb0'); x.fillStyle = '#fff4c4'; for (let i = 0; i < 34; i++) star(x, (i*83) % w, 12 + (i*47) % (h - 30), 4 + (i%4)*3); for (const X of [w*.3, w*.8]){ x.fillStyle = '#ffe9a8'; x.beginPath(); x.arc(X, h*.42, 26, 0, 7); x.fill(); x.fillStyle = '#1b2670'; x.beginPath(); x.arc(X + 13, h*.39, 23, 0, 7); x.fill(); } },
+  cloth_sea:(x, w, h) => { grad(x, w, h, '#7ff0df', '#1fb5ad', '#0b6f86'); for (let i = 0; i < 6; i++) wavy(x, w, h*(.16 + i*.15), 8, 6, i%2 ? '#e6fffa' : '#0d8f94', i%2 ? 6 : 9); },
+  cloth_desert:(x, w, h) => { grad(x, w, h, '#ffdf8a', '#e0a136', '#a8661f'); for (let i = 0; i < 5; i++) wavy(x, w, h*(.3 + i*.15), 14, 2 + i%2, i%2 ? '#8a5218' : '#fff0bd', 5); x.fillStyle = '#7d4f1d'; for (let i = 0; i < 12; i++){ x.save(); x.translate(i*w/12 + 20, 22); x.rotate(Math.PI/4); x.fillRect(-9, -9, 18, 18); x.restore(); } },
+  cloth_emerald:(x, w, h) => { grad(x, w, h, '#36c878', '#128a50', '#07492f'); const s = 64; for (let r = 0; r*s*.5 < h; r++) for (let c = -1; c*s < w; c++){ const X = c*s + (r%2)*s/2, Y = r*s*.5; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + s/2, Y + s/2); x.lineTo(X, Y + s); x.closePath(); x.fillStyle = (r + c)%2 ? 'rgba(190,255,215,.28)' : 'rgba(0,40,24,.28)'; x.fill(); } }
+};
+function royal(x, w, h){
+  x.fillStyle = x.strokeStyle = '#ffdc7a'; for (const y of [8, h - 22]) x.fillRect(0, y, w, 12); x.lineWidth = 5;
+  for (let i = 0; i < 8; i++){ const X = (i + .5)*w/8, Y = h*.5; x.beginPath(); x.moveTo(X, Y - 46); x.lineTo(X + 26, Y); x.lineTo(X, Y + 46); x.lineTo(X - 26, Y); x.closePath(); x.stroke(); star(x, X, Y, 17); for (const k of [-1, 1]){ x.beginPath(); x.arc(X + k*w/16, Y, 7, 0, 7); x.fill(); } }
+}
+const paintCloth = (id, r) => (x, w, h) => { (DRAW[id] || DRAW.none)(x, w, h); if (r) royal(x, w, h); };
+function clothGeo(){      // القماش فوق ألواح الخشب والحبال، عشان يبيّن حتى على الخيمة المحصّنة
+  const W = .98, TOP = 1.4, D = 1.02, LOW = .16, P = [], U = [], quad = (a, b, c, d, u) => { P.push(...a, ...b, ...c, ...a, ...c, ...d); U.push(...u[0], ...u[1], ...u[2], ...u[0], ...u[2], ...u[3]); };
+  for (const s of [-1, 1]) quad([s*W, LOW, D*s], [s*W, LOW, -D*s], [0, TOP, -D*s], [0, TOP, D*s], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  for (const s of [-1, 1]) for (const k of [-1, 1]) quad([k*W, LOW, D*s], [k*W*.5, LOW, D*s], [0, TOP*.72, D*s], [0, TOP, D*s], [[0, 0], [.14, 0], [.14, .7], [0, 1]]);      // شرايط القماش حوالين الباب
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); return g;
+}
+const CLOTHG = clothGeo(), solidM = new THREE.MeshStandardMaterial({vertexColors:true, flatShading:true, roughness:.85, emissive:0x5a3a18, emissiveIntensity:.3});
+// it = {p, rot, sc, deck}. بترجّع {g, tick(الوقت), free()}
+function makeLook(it, cloth, adds){
+  const g = new THREE.Group(), t = new THREE.Group(), N = {g, it, pos:it.p}, on = k => adds.includes(k); g.position.copy(it.p); g.rotation.y = it.rot; t.scale.setScalar(it.sc); g.add(t);
+  const mesh = (geo, m = solidM) => { const q = new THREE.Mesh(geo, m); q.castShadow = true; return q; }, gl = (c, o) => new THREE.Sprite(new THREE.SpriteMaterial({map:GLOWW, color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
+  if (cloth || on('add_royal')){ const tx = canTex(512, 256, paintCloth(cloth, on('add_royal'))); t.add(mesh(CLOTHG, new THREE.MeshStandardMaterial({map:tx, emissiveMap:tx, emissive:0xffffff, emissiveIntensity:.42, side:THREE.DoubleSide, roughness:.9}))); }
+  if (on('add_flag')){
+    t.add(mesh(mergeGeo([[rod([1.02, -.2, -.55], [1.02, 2.15, -.55], .035), '#6b4526'], [new THREE.IcosahedronGeometry(.07, 0).translate(1.02, 2.2, -.55), '#ffd45e']])));
+    const fg = new THREE.PlaneGeometry(.74, .44, 8, 2).translate(.39, 0, 0), f = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({color:0xff5a3c, emissive:0xe8482f, emissiveIntensity:.45, side:THREE.DoubleSide, roughness:.9})); f.position.set(1.04, 1.88, -.55); t.add(f); N.flag = {f, b:fg.attributes.position.array.slice()};
+  }
+  if (on('add_lights')){
+    const pts = [], line = []; for (const s of [-1, 1]){ const a = new V3(0, 1.46, 1.08), b = new V3(s*1.2, .72, 1.12); for (let i = 0; i <= 7; i++){ const u = i/7, p = a.clone().lerp(b, u); p.y -= Math.sin(u*Math.PI)*.2; line.push(p); if (i) pts.push(p); } if (s < 0) line.reverse(); }
+    t.add(mesh(mergeGeo([-1, 1].map(s => [rod([s*1.2, -.2, 1.12], [s*1.2, .76, 1.12], .035), '#8a5a30'])))); t.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), new THREE.LineBasicMaterial({color:0x3a2a1a})));
+    N.bulbs = pts.map((p, i) => { const s = gl([0xffd45e, 0xff7b54, 0x7fe0c3, 0xff9ad5][i%4], .95), k = gl(0xffffff, 1); s.scale.setScalar(.34); k.scale.setScalar(.12); s.position.copy(p); k.position.copy(p); t.add(s, k); return s; });
+  }
+  if (on('add_lantern')){
+    t.add(mesh(mergeGeo([[rod([-.98, -.2, 1.25], [-.98, 1.15, 1.25], .04), '#5f4329'], [rod([-.98, 1.12, 1.25], [-.68, 1.12, 1.25], .03), '#5f4329'], [new THREE.ConeGeometry(.13, .1, 6).translate(-.7, 1.02, 1.25), '#2c3946'], [new THREE.CylinderGeometry(.1, .12, .04, 6).translate(-.7, .74, 1.25), '#2c3946']])));
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .22, 6).translate(-.7, .87, 1.25), new THREE.MeshBasicMaterial({color:0x8fd8ff, fog:false})), s = gl(0x3fa8ff, .8); s.position.set(-.7, .87, 1.3); s.scale.setScalar(1.5); t.add(l, s); N.lan = s;
+  }
+  if (on('add_rug')){
+    const rg = new THREE.PlaneGeometry(.62, .95, 4, 10).rotateX(-Math.PI/2), P = rg.attributes.position, c = Math.cos(it.rot), s = Math.sin(it.rot);      // بتنفرش حسب ميلان الأرض
+    for (let i = 0; i < P.count; i++){ const x = P.getX(i), z = P.getZ(i) + 1.12*Math.max(1, it.sc/TS*.8), X = it.p.x + x*c + z*s, Z = it.p.z - x*s + z*c, deck = it.deck && Math.abs(x) < .68 && z < .65; P.setXYZ(i, x, (deck ? 0 : Math.max(H(X, Z), H(X + .15, Z), H(X, Z + .15)) - it.p.y) + .05, z); }
+    rg.computeVertexNormals(); const tx = canTex(128, 196, (x, w, h) => { x.fillStyle = '#a8283a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#f2d27a'; x.lineWidth = 7; x.strokeRect(9, 9, w - 18, h - 18); x.lineWidth = 3; x.strokeRect(20, 20, w - 40, h - 40); x.fillStyle = '#f2d27a'; for (const y of [.25, .5, .75]){ x.save(); x.translate(w/2, h*y); x.rotate(Math.PI/4); x.fillRect(-15, -15, 30, 30); x.fillStyle = '#1d4e89'; x.fillRect(-8, -8, 16, 16); x.restore(); x.fillStyle = '#f2d27a'; } });
+    const r = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({map:tx, emissiveMap:tx, emissive:0xffffff, emissiveIntensity:.35, side:THREE.DoubleSide, roughness:1})); r.receiveShadow = true; g.add(r);
+  }
+  N.tick = wall => {
+    if (N.flag){ const P = N.flag.f.geometry.attributes.position, b = N.flag.b; for (let i = 0; i < P.count; i++) P.setZ(i, Math.sin(b[i*3]*6 - wall*5)*.09*b[i*3]); P.needsUpdate = true; }
+    if (N.bulbs) N.bulbs.forEach((s, i) => { s.material.opacity = .55 + .45*Math.sin(wall*2.6 + i*1.9); }); if (N.lan) N.lan.scale.setScalar(1.45 + .12*Math.sin(wall*3.1));
+  };
+  N.free = () => { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry && o.geometry !== CLOTHG && !o.isSprite) o.geometry.dispose(); if (o.material && o.material !== solidM){ if (o.material.map && o.material.map !== GLOWW) o.material.map.dispose(); o.material.dispose(); } }); };
+  return N;
+}
+const hasLook = l => l && (CLOTHS.includes(l.cloth) || (l.add || []).some(k => ADDS.includes(k)));
+const buildLooks = (items, group) => items.filter(it => hasLook(it.t.look)).map(it => { const q = makeLook(it, it.t.look.cloth, it.t.look.add || []); group.add(q.g); return q; });
 
 /* ================= الريح: أعلام + رمل ورذاذ ================= */
 const gustK = t => duelDay() ? .5 + .45*sm(19.2, 20.4, t)*(1 - sm(22.6, 23.6, t)) + .15*sm(3, 5, t)*(1 - sm(6, 7, t)) : supplyDay() ? .42 + .35*sm(rt(6.8), rt(7.8), t)*(1 - sm(rt(9.6), rt(10.4), t)) : caveDay() ? .5 + .25*sm(rt(11.5), rt(13), t) : story() ? .4 + .6*sm(rt(5.6), rt(6.5), t)*(1 - .6*sm(rt(9.4), rt(11), t)) : 0;
@@ -774,7 +855,7 @@ const darkC = new THREE.Group(); darkC.visible = false; scene.add(darkC);
 const DC = [C('#0f111b'), C('#545b74'), C('#b6c2e2')], _dc = new THREE.Color();
 function updateDark(t, wall, fl){
   const on = duelDay() && !!data.stormCloudsVisible; darkC.visible = on; if (!on) return;
-  const a = .66 + .22*sm(2.6, 5, t), near = 1 + .14*clamp(t/data.duration); darkC.rotation.y = -wall*.0035;
+  const a = .66 + .22*sm(2.6, 5, t), near = 1 + (GD ? .12 + .2*sm(15.8, 19, t) : .14*clamp(t/data.duration)); darkC.rotation.y = -wall*.0035;
   darkC.children.forEach(s => { const u = s.userData, g = near*(1 + .025*Math.sin(wall*.35*u.k + u.w)); s.scale.set(u.w*g, u.w*.4*g, 1); s.material.opacity = a;
     s.material.color.copy(_dc.copy(DC[0]).lerp(DC[1], u.dark)).lerp(DC[2], Math.min(.55, fl*(.5 + u.dark))); });
 }
@@ -806,7 +887,7 @@ const strike = new THREE.Group(); strike.visible = false; scene.add(strike);
 { const b = new THREE.Sprite(new THREE.SpriteMaterial({map:boltTex, color:0xe8f1ff, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, depthTest:false, fog:false})); b.scale.set(9, 24, 1); b.position.y = 11.6;
   const g = new THREE.Sprite(new THREE.SpriteMaterial({map:GLOWW, color:0xbfd6ff, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, fog:false})); g.scale.setScalar(9);
   const l = new THREE.PointLight(0xbcd2ff, 0, 34, 1.6); l.position.y = 2.5; strike.add(b, g, l); strike.userData = {b, g, l}; }
-const HIT = 21.12;
+const HIT = GD ? 37 + 18.66 : 21.12;
 function updateStrike(t){
   const k = duelDay() && T && T.duel ? flashK(t, HIT) : 0, u = strike.userData; strike.visible = k > .01; u.l.intensity = 5*k; if (!strike.visible) return 0;
   strike.position.copy(T.duel.peak).setY(T.duel.peak.y + 4.3); u.b.material.opacity = Math.min(1, k*1.2); u.g.material.opacity = k; return k*.55;
@@ -846,10 +927,11 @@ function buildDuel(items, group){
   const step = .5/30, n = Math.floor((A1 - A0 + .06)/step), posts = [], wall = new THREE.InstancedMesh(palisadeG, guardMat, n), rails = new THREE.InstancedMesh(railG, guardMat, n*2);
   for (let i = 0; i < n; i++){ const a = A0 - .03 + i*step, R = islandR(HERO_A + a)*.968; posts.push({p:new V3(Math.cos(HERO_A + a)*R, .5 + (R0d() - .5)*.22, Math.sin(HERO_A + a)*R), a, tilt:(R0d() - .5)*.1, at:23.15 + 1.7*Math.abs(a + .1)/Math.max(A1, -A0)}); }
   for (const m of [wall, rails]){ m.castShadow = true; m.frustumCulled = false; group.add(m); }
+  if (GD){ const rk = mergeGeo([[stone(0, 0, 0, .3, 1), '#8d8478'], [stone(.42, -.05, .1, .22, 2), '#a39a8c'], [stone(-.36, -.06, .14, .2, 3), '#776e64']]), m = new THREE.InstancedMesh(rk, guardMat, Math.floor(n/3)); for (let i = 0; i < m.count; i++){ const p = posts[i*3].p, k = 1 + .75/Math.hypot(p.x, p.z); o.position.set(p.x*k, .06, p.z*k); o.rotation.set(0, i*1.9, 0); o.scale.setScalar(.8 + R0d()*.4); o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.frustumCulled = false; group.add(m); }
   // رذاذ الموج عالحاجز
   const SN2 = 900, sp = Array.from({length:SN2}, () => ({i:Math.floor(R0d()*n), ph:R0d()*.35, vx:(R0d() - .5)*1.6, vo:.4 + R0d()*1.5, vy:3.4 + R0d()*3.6, g:Math.floor(R0d()*3)})), sg = new THREE.BufferGeometry();
   sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SN2*3), 3));
-  const spray = new THREE.Points(sg, new THREE.PointsMaterial({map:GLOWW, color:0xf2fbff, size:.6, transparent:true, opacity:.85, depthWrite:false})); spray.frustumCulled = false; group.add(spray);
+  const spray = new THREE.Points(sg, new THREE.PointsMaterial({map:GLOWW, color:0xf2fbff, size:GD ? .36 : .6, transparent:true, opacity:.85, depthWrite:false})); spray.frustumCulled = false; group.add(spray);
   // لافتات صغيرة
   const tags = [], G = 'rgba(16,92,62,.92)', RD = 'rgba(150,30,20,.92)', GC = '#86ffc0', RC = '#ffb0a0';
   const tag = (txt, p, h, a, b, col, bg) => { const L = textTex(txt, {fs:56, w:700, color:'#fff', bg, border:col}), s = new THREE.Sprite(new THREE.SpriteMaterial({map:L.t, transparent:true, opacity:0, depthWrite:false, depthTest:false, fog:false}));
@@ -914,7 +996,7 @@ function buildTravelers(){
     const isNew = fresh(t); beach ? cb++ : cm++;
     const k = data.duration / 17; let pop = -1;
     // اليومي: الخيام الجديدة بتنوّر وقت اللقطة الجوية بالأول؛ اليوم الأول: وقت الشط والجبل
-    if (isNew){ pop = daily() ? rt(.6) + (nd++)*stepD : (beach ? 8.8*k + nb*stepB : 11.5*k + nm*stepM); beach ? nb++ : nm++; }
+    if (isNew){ pop = GD ? .02 + (nd++)*.8/Math.max(1, newB + newM) : daily() ? rt(.6) + (nd++)*stepD : (beach ? 8.8*k + nb*stepB : 11.5*k + nm*stepM); beach ? nb++ : nm++; }
     tents.setColorAt(i, CLOTH[hash(t.name) % CLOTH.length]);
     items.push({t, rk, spot:t.spot, gy:sl.gy, p:sl.p, rot:sl.rot, pop, beach, lv:clamp(data.day - t.joinedDay, 0, LAYERS.length), sc:.92 + (hash(t.name)%7)*.025});
   });
@@ -960,7 +1042,7 @@ function buildTravelers(){
   const labels = [];
   items.forEach((it, i) => {
     if (i < n - 1e9 && it.feat == null) return;
-    const gw = duelDay() ? Math.min(signW(it.t.name), it.tier ? 290 : 246) : 0, L = WEB.sign(it.t.name, gw || signW(it.t.name));
+    const gw = duelDay() ? Math.min(signW(it.t.name), capW(it)) : 0, L = WEB.sign(it.t.name, gw || signW(it.t.name));
     const s = new THREE.Sprite(new THREE.SpriteMaterial({map:L.t, transparent:true, depthWrite:false, depthTest:!bigDay()}));
     s.userData = {it, w:gw || signW(it.t.name), sq:L.k || 1, h:it.spot || (bigDay() && it.beach && it.rk > 8) ? 1 : bigDay() ? .76 : it.feat != null ? .72 : .62, aspect:L.aspect, pri:bigDay() ? it.rk : it.feat != null ? it.feat : 100, late:it.spot ? -1 : it.beach ? (it.rk > 8 ? it.rk - 9 : it.rk + 1) : it.rk > 10 ? it.rk : it.rk + 500, off:0, a:0, tA:0, s:0, d:0};
     s.renderOrder = it.feat != null ? 6 : 5; group.add(s); labels.push(s);
@@ -975,7 +1057,8 @@ function buildTravelers(){
   if (!duelDay()){ for (let k = 0; k < 12; k++) addWire(beachSlot(bi + k)); for (let k = 0; k < 9; k++) addWire(mountSlot(mi + k)); }
   if (duelDay()) gridExtras(items, group); else buildSpots(items, group);
   const guards = buildGuards(items, group), boost = buildBoost(items, group), duel = buildDuel(items, group); if (scene.userData.rocks) scene.userData.rocks.visible = data.day < 4;
-  T = {group, tents, doors, glows, glowGeo, glowPos, items, labels, wires, guards, boost, duel, base:{beach:cb - nb, mountain:cm - nm}};
+  const looks = buildLooks(items, group);
+  T = {looks, group, tents, doors, glows, glowGeo, glowPos, items, labels, wires, guards, boost, duel, base:{beach:cb - nb, mountain:cm - nm}};
   rebuildKeys();
 }
 const dummy = new THREE.Object3D();
@@ -1001,7 +1084,7 @@ function updateTravelers(t, wall, storm){
     u.s = s; l.scale.set(u.h*u.aspect*s, u.h*s, 1);
   }
   for (const w of T.wires) w.w.visible = !w.it || t < w.it.pop + .1;
-  updateGuards(story4(t)); updateBoost(t, wall); updateDuel(story4(t), wall);
+  updateGuards(story4(t)); for (const q of T.looks) q.tick(wall); updateBoost(t, wall); updateDuel(story4(t), wall);
   const cta = duelDay() ? sm(29.5, 30.5, t) : supplyDay() ? sm(rt(19), rt(20), t) : caveDay() ? sm(rt(16), rt(17), t) : story() ? sm(rt(14), rt(15), t) : daily() ? sm(rt(10), rt(11), t) : 0;
   wireMat.opacity = (.38 + .16*Math.sin(wall*2.4)) * (1 - cta) + (.75 + .2*Math.sin(wall*3)) * cta;
   return {beach:T.base.beach + pb, mountain:T.base.mountain + pm};
@@ -1100,9 +1183,10 @@ function layoutLabels(dt){
 /* ================= صفوف منتظمة (من اليوم الرابع) =================
    كل الخيام بشبكة وحدة بتواجه الكاميرا: صفوف الشط تحت وصفوف الجبل فوقها، 7 بكل صف، وفوق كل خيمة لافتة بيضا باسمها.
    الشبكة محسوبة من زاوية التصوير نفسها، فالصفوف بتطلع مستقيمة عالشاشة مهما كانت الأرض مايلة. */
-const COLS = 7, CELL = 1.9, VE = 38*Math.PI/180, TS = .68, SW = [4.7, 12.25], CARD_AT = 36.35;
+const COLS = GD ? 8 : 7, CELL = GD ? 1.87 : 1.9, VE = 38*Math.PI/180, TS = GD ? .64 : .68, KP = GD ? 71 : 79, SW = GD ? [9.75, 15.2] : [4.7, 12.25], CARD_AT = GD ? 40.1 : 36.35;
+const capW = it => GD ? (it.col === 0 || it.col === COLS - 1 ? 182 : 250) : it.tier ? 290 : 246;      // أوسع لافتة حسب العمود
 const NEWT = [0, 4.7, 9, 12.25, 16.55, 16.56, 19.6, 22, 24.55, 27.15, 29.25, 50], OLDT = [0, 3.1, 6.2, 9.95, 11.6, 14.2, 17.5, 19.95, 22.95, 26.75, 29.4, 37];
-const story4 = x => { if (!duelDay()) return x; let i = 0; while (i < NEWT.length - 2 && x > NEWT[i+1]) i++; return OLDT[i] + (x - NEWT[i])*(OLDT[i+1] - OLDT[i])/(NEWT[i+1] - NEWT[i]); };      // ثواني الصوت الجديد ← ثواني المشاهد
+const story4 = x => { if (GD) return 37 + x; if (!duelDay()) return x; let i = 0; while (i < NEWT.length - 2 && x > NEWT[i+1]) i++; return OLDT[i] + (x - NEWT[i])*(OLDT[i+1] - OLDT[i])/(NEWT[i+1] - NEWT[i]); };      // ثواني الصوت الجديد ← ثواني المشاهد
 const VD = caveD.clone().multiplyScalar(Math.cos(VE)).setY(Math.sin(VE)), VU = caveD.clone().multiplyScalar(-Math.sin(VE)).setY(Math.cos(VE));
 const gAt = (u, s) => { const x = PC.x + caveX.x*u + caveD.x*s, z = PC.z + caveX.z*u + caveD.z*s; return new V3(x, H(x, z), z); };
 const gV = (s, y) => y*Math.cos(VE) - s*Math.sin(VE);
@@ -1111,14 +1195,14 @@ const inGrid = p => { const x = p.x - PC.x, z = p.z - PC.z, u = x*caveX.x + z*ca
 const G = {v0:-18, v1:10, rows:0};
 function gridPlace(items){
   const rowsOf = n => Math.ceil(n/COLS), side = b => items.filter(it => it.beach === b), B = side(true), M = side(false), rb = rowsOf(B.length), rm = rowsOf(M.length);
-  const vb = gV(29, gAt(0, 29).y), pb = 1.3, top = 10.1, pm = Math.min(1.5, Math.max(1.2, (top + 7.7)/Math.max(1, rm - 1)));
+  const vb = gV(29, gAt(0, 29).y), top = 10.1, pg = (top - vb - 1.2)/Math.max(1, rb + rm - 2), pb = GD ? pg : 1.3, pm = GD ? pg : Math.min(1.5, Math.max(1.2, (top + 7.7)/Math.max(1, rm - 1)));
   const nat = it => signW(it.t.name);
   const fill = (L, R, v0, pv, r0, beach) => {
     const cell = Array.from({length:R}, () => Array(COLS).fill(null)), left = new Set(L), n = L.length, last = n - (R - 1)*COLS, off = Math.floor((COLS - last)/2);
     const free = (r, c) => r < R && c >= 0 && c < COLS && !cell[r][c] && (r < R - 1 || (c >= off && c < off + last)), put = (it, r, c) => { cell[r][c] = it; left.delete(it); };
     const cells = []; for (let r = 0; r < R; r++) for (let c = 0; c < COLS; c++) if (free(r, c)) cells.push([r, c]);
     const by = n => items.find(o => o.beach === beach && o.t.name.toLowerCase() === n);
-    if (beach){ const old = L.filter(it => !it.spot && it.lv >= 3)[0], nw = L.filter(it => !it.spot && it.lv === 0 && !(it.t.near || []).length).pop(); if (old && nw){ put(old, 0, COLS - 2); put(nw, 0, COLS - 1); T0pair = [old, nw]; } }      // المقارنة: خيمة قديمة جنب جديدة عالطرف
+    if (beach){ const old = L.filter(it => !it.spot && it.lv >= 3)[0], nw = L.filter(it => !it.spot && it.lv === 0 && !(it.t.near || []).length).pop(); if (old && nw && !GD){ put(old, 0, COLS - 2); put(nw, 0, COLS - 1); T0pair = [old, nw]; } }      // المقارنة: خيمة قديمة جنب جديدة عالطرف
     else { const st = L.filter(it => !it.spot && !(it.t.near || []).length && it.lv >= 3)[0]; if (st){ put(st, 0, 3); G.star = st; } }
     // الأصحاب جنب بعض بنفس الصف
     for (const it of L){ if (!left.has(it) || !(it.t.near || []).length) continue; const g = [it]; for (let i = 0; i < g.length; i++) for (const n of g[i].t.near || []){ const o = by(n); if (o && left.has(o) && !g.includes(o)) g.push(o); }
@@ -1127,9 +1211,9 @@ function gridPlace(items){
     // الأماكن الخاصة والخيام الجديدة عالأطراف
     const ed = cells.filter(([r, c]) => c === 0 || c === COLS - 1), edge = it => { const pool = (it.spot === 'slope' ? ed.filter(([r]) => r > 0 && r < 6) : it.spot ? ed : ed.slice().reverse()).filter(([r, c]) => free(r, c)); if (pool.length) put(it, pool[0][0], pool[0][1]); };
     for (const it of L) if (left.has(it) && it.spot) edge(it);
-    for (const it of L) if (left.has(it) && it.lv === 0) edge(it);
+    if (!GD) for (const it of L) if (left.has(it) && it.lv === 0) edge(it);
     // الباقي: الأسماء الطويلة بالأعمدة اللي لافتتها أوسع
-    const rest = [...left].sort((a, b) => nat(b) - nat(a)), fr = cells.filter(([r, c]) => free(r, c)), wide = fr.filter(([r, c]) => c % 2), slim = fr.filter(([r, c]) => !(c % 2));
+    const rest = [...left].sort((a, b) => nat(b) - nat(a)), fr = cells.filter(([r, c]) => free(r, c)), rim = c => GD ? c === 0 || c === COLS - 1 : !(c % 2), wide = fr.filter(([r, c]) => !rim(c)), slim = fr.filter(([r, c]) => rim(c));
     for (const it of rest){ const q = wide.length ? wide.shift() : slim.shift(); put(it, q[0], q[1]); }
     for (let r = 0; r < R; r++) for (let c = 0; c < COLS; c++){ const it = cell[r][c]; if (!it) continue; const u = (c - (COLS - 1)/2)*CELL, v = v0 + r*pv, p = gHit(u, v) || gAt(u, -8); const dh = H(p.x - caveD.x*.5, p.z - caveD.z*.5) - H(p.x + caveD.x*.5, p.z + caveD.z*.5);
       it.p = p; it.dv = v - gV(p.s === undefined ? -8 : p.s, p.y) - (!beach && dh > .3 ? .28*Math.cos(VE) : 0); it.deck = !beach && dh > .3; if (it.deck) p.y += .28; it.gy = p.y; it.rot = Math.atan2(caveD.x, caveD.z); it.sc = TS; it.row = r0 + r; it.col = c; it.tier = c % 2; }
@@ -1150,7 +1234,7 @@ function gridExtras(items, group){
   const bs = scene.userData.bush; if (bs && !bs.userData.cut){ bs.userData.cut = 1; const mt = new THREE.Matrix4(), p = new V3(), z = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4); for (let i = 0; i < bs.count; i++){ bs.getMatrixAt(i, mt); p.setFromMatrixPosition(mt); if (inGrid(p)) bs.setMatrixAt(i, z); } bs.instanceMatrix.needsUpdate = true; }
 }
 /* لافتة بيضا ناصعة ونص أسود عريض. العرض الأقصى حسب العمود، والاسم الطويل كثير بينضغط شوي بالعرض بدل ما ينقصّ */
-const SGH = 40, SFS = 28, SPAD = 11, signCtx = document.createElement('canvas').getContext('2d'), signFont = fs => `700 ${fs}px "Readex Pro", "Segoe UI", system-ui, sans-serif`;
+const SGH = GD ? 37 : 40, SFS = GD ? 26 : 28, SPAD = GD ? 9 : 11, signCtx = document.createElement('canvas').getContext('2d'), signFont = fs => `700 ${fs}px "Readex Pro", "Segoe UI", system-ui, sans-serif`;
 function signW(name){ signCtx.font = signFont(100); return signCtx.measureText('\u2066' + name + '\u2069').width/100*SFS + SPAD*2; }
 function signTex(name, w){
   const K = 2, c = document.createElement('canvas'); c.width = Math.ceil(w*K); c.height = SGH*K; const x = c.getContext('2d'), nat = signW(name) - SPAD*2, k = Math.min(1, (w - SPAD*2)/nat);
@@ -1159,10 +1243,11 @@ function signTex(name, w){
   const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.anisotropy = 4; return {t, aspect:c.width/c.height, w, k};
 }
 // كاميرا مرور الصفوف: عدسة طويلة من نفس زاوية الشبكة، بتطلع من أول صف عالشط لآخر صف عالجبل
-const SFOV = 13, SDIST = 1920/(2*Math.tan(SFOV*Math.PI/360)*79), ZT = 462, ZB = 1428;
-const sweepV = x => { const a = G.v0 + (1345 - 960)/79, b = G.v1 - (960 - 700)/79, u = clamp((x - SW[0] - 1.0)/(SW[1] - SW[0] - 2.15)), e = u < .12 ? u*u/.24 : u > .88 ? .88 - (1 - u)*(1 - u)/.24 : u - .06; return lerp(a, b, e/.88); };
+const SFOV = 13, SDIST = 1920/(2*Math.tan(SFOV*Math.PI/360)*KP), ZT = 462, ZB = 1428;
+const sweepV = x => { const a = G.v0 + (1345 - 960)/KP, b = G.v1 - (960 - 700)/KP; if (GD){ const u = clamp((x - SW[0] - .1)/(SW[1] - SW[0] - .2)), k = 1/.7, A0 = G.v1 - (960 - 975)/KP, B0 = G.v0 - (960 - 1075)/KP; return lerp(A0, B0, u < .3 ? k*u*u/.6 : u > .7 ? 1 - k*(1 - u)*(1 - u)/.6 : k*(u - .15)); }      // اليوم الخامس: من فوق الجبل لتحت الشط
+  const u = clamp((x - SW[0] - 1.0)/(SW[1] - SW[0] - 2.15)), e = u < .12 ? u*u/.24 : u > .88 ? .88 - (1 - u)*(1 - u)/.24 : u - .06; return lerp(a, b, e/.88); };
 function sweepCam(x, p, l){ l.set(PC.x, 0, PC.z).addScaledVector(VU, sweepV(x)).addScaledVector(VD, 12); p.copy(l).addScaledVector(VD, SDIST); }
-const shotOf = x => x >= SW[0] && x < SW[1] ? 'rows' : x >= SW[1] && x < 16.56 ? 'pair' : null;
+const shotOf = x => x >= SW[0] && x < SW[1] ? 'rows' : !GD && x >= SW[1] && x < 16.56 ? 'pair' : null;
 const leadGeo = new THREE.BufferGeometry(); leadGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(1200*6), 3));
 const leads = new THREE.LineSegments(leadGeo, new THREE.LineBasicMaterial({color:0xffffff, transparent:true, opacity:.9, depthTest:false, depthWrite:false, fog:false})); leads.frustumCulled = false; leads.renderOrder = 4; leads.visible = false; scene.add(leads);
 const stableNames = () => duelDay(), _pl = new V3(), _pp = new V3();
@@ -1170,7 +1255,7 @@ const stableNames = () => duelDay(), _pl = new V3(), _pp = new V3();
 const anchor = (it, mode, o) => { o.set(it.p.x, it.p.y + (mode === 'pair' ? 1.0 : .84), it.p.z); return mode === 'pair' ? o : o.addScaledVector(VU, it.dv || 0).addScaledVector(VD, it.dd || 0); };
 function signRect(it, w, inv, f, mode){
   anchor(it, mode, _pl).applyMatrix4(inv); const z = -_pl.z; if (z < .5) return null;
-  const k = mode === 'pair' ? 1.5 : 1, x = 540 + _pl.x*f/z, y = 960 - _pl.y*f/z, W = w*k, Hh2 = SGH*k, cy = y - 9 - Hh2/2 - (mode === 'pair' ? 0 : it.tier*(SGH + 3)), cx = clamp(x, 9 + W/2, 1071 - W/2);
+  const k = mode === 'pair' ? 1.5 : 1, x = 540 + _pl.x*f/z, y = 960 - _pl.y*f/z, W = w*k, Hh2 = SGH*k, cy = y - 9 - Hh2/2 - (mode === 'pair' ? 0 : it.tier*(SGH + (GD ? .5 : 3))), cx = clamp(x, 9 + W/2, 1071 - W/2);
   return {x, y, z, cx, cy, W, H:Hh2, a:mode === 'pair' ? 1 : Math.min(sm(ZT - 6, ZT + 24, cy - Hh2/2), 1 - sm(ZB - 24, ZB + 6, cy + Hh2/2))};
 }
 function layoutStable(){
@@ -1207,13 +1292,14 @@ const gold3 = new THREE.Group(); gold3.visible = false; scene.add(gold3);
       if (front){ const g = x.createLinearGradient(0, 60, 0, 400); g.addColorStop(0, '#fff6c8'); g.addColorStop(.35, '#ffd65a'); g.addColorStop(.52, '#f2a91c'); g.addColorStop(.7, '#ffd76a'); g.addColorStop(1, '#d98a12'); x.fillStyle = g; x.fillText(n, 512, 245); x.lineWidth = 6; x.strokeStyle = '#fff3c0'; x.strokeText(n, 512, 245); } else { x.fillStyle = '#fff'; x.fillText(n, 512, 245); x.lineWidth = 10; x.strokeStyle = '#fff'; x.strokeText(n, 512, 245); } }
     tx.needsUpdate = tb.needsUpdate = true; }}; }
 function updateGold(t, n){
-  const on = duelDay() && t < SW[0]; gold3.visible = on; if (!on) return; const u = gold3.userData; if (u.n !== n){ u.n = n; u.draw(String(n)); }
-  const d = 30, hp2 = d*Math.tan(camera.fov*Math.PI/360), e = easeBack(clamp((t - .05)/.5)), w = hp2*2*9/16*.86*Math.max(.01, e); camera.updateMatrixWorld();
+  const on = duelDay() && t < (GD ? 1.95 : SW[0]); gold3.visible = on; if (!on) return; const u = gold3.userData; if (u.n !== n){ u.n = n; u.draw(String(n)); }
+  const d = 30, hp2 = d*Math.tan(camera.fov*Math.PI/360), e = easeBack(clamp((t - .02)/.36))*(GD ? 1 - sm(1.72, 1.95, t) : 1), w = hp2*2*9/16*.86*Math.max(.01, e); camera.updateMatrixWorld();
   gold3.position.set(0, hp2*(1 - 2*.245) + Math.sin(t*2.2)*.12, -d).applyMatrix4(camera.matrixWorld); gold3.quaternion.copy(camera.quaternion); gold3.rotateY(-.42 + .55*sm(0, 3.4, t)); gold3.rotateX(.1 + .03*Math.sin(t*1.7)); gold3.scale.setScalar(w);
 }
 
 /* ================= زجاجة الرسالة المختومة ================= */
-const BOT = [30.72, 35.5], bottle = new THREE.Group(), BA = HERO_A + .82; bottle.visible = false; scene.add(bottle);
+const GT5 = [1.85];
+const BOT = GD ? [15.82, 17.95] : [30.72, 35.5], bottle = new THREE.Group(), BA = HERO_A + .82; bottle.visible = false; scene.add(bottle);
 const botP = bp(BA, .945), botO = new V3(Math.cos(BA), 0, Math.sin(BA)), botT = new V3(-Math.sin(BA), 0, Math.cos(BA)); botP.y = Math.max(botP.y, 0) + .3;
 { const M = (c, e, o = {}) => new THREE.MeshStandardMaterial(Object.assign({color:c, emissive:c, emissiveIntensity:e, roughness:.7}, o)), b = new THREE.Group(); bottle.add(b);
   const prof = [[0,0],[.3,0],[.36,.05],[.37,.2],[.37,.98],[.33,1.12],[.2,1.28],[.13,1.4],[.125,1.66],[.165,1.68],[.165,1.76],[.12,1.77]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -1222,18 +1308,25 @@ const botP = bp(BA, .945), botO = new V3(Math.cos(BA), 0, Math.sin(BA)), botT = 
   const rib = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .11, 18), M(0xd8352a, .5)); rib.position.y = .58; rib.rotation.z = .1; b.add(rib);
   const glass = new THREE.Mesh(new THREE.LatheGeometry(prof, 28), new THREE.MeshPhongMaterial({color:0x9fe8d6, emissive:0x2c6f62, transparent:true, opacity:.36, shininess:140, specular:0xffffff, side:THREE.DoubleSide, depthWrite:false})); b.add(glass);
   for (const [x, w, o] of [[-.24, .05, .75], [.2, .03, .4]]){ const g = new THREE.Mesh(new THREE.PlaneGeometry(w, .72), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:o, depthWrite:false, side:THREE.DoubleSide})); g.position.set(x, .6, .3); b.add(g); }
-  const cork = new THREE.Mesh(new THREE.CylinderGeometry(.125, .11, .26, 12), M(0xa9743c, .3)); cork.position.y = 1.82; b.add(cork);
-  const wax = new THREE.Mesh(new THREE.CylinderGeometry(.15, .175, .2, 14), M(0xc4231c, .55, {roughness:.35})); wax.position.y = 1.88; b.add(wax); for (let i = 0; i < 5; i++){ const d = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), wax.material); d.scale.y = 2.1 + (i % 3)*.6; d.position.set(Math.cos(i*1.26)*.16, 1.74, Math.sin(i*1.26)*.16); b.add(d); }
+  const cork = new THREE.Mesh(new THREE.CylinderGeometry(.125, .11, .26, 12), M(0xa9743c, .3)); const lid = new THREE.Group(); b.add(lid); cork.position.y = 1.82; lid.add(cork);
+  const wax = new THREE.Mesh(new THREE.CylinderGeometry(.15, .175, .2, 14), M(0xc4231c, .55, {roughness:.35})); wax.position.y = 1.88; lid.add(wax); for (let i = 0; i < 5; i++){ const d = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), wax.material); d.scale.y = 2.1 + (i % 3)*.6; d.position.set(Math.cos(i*1.26)*.16, 1.74, Math.sin(i*1.26)*.16); lid.add(d); }
   const seal = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .05, 16), M(0xffc94d, .8, {metalness:.4, roughness:.3})); seal.rotation.x = Math.PI/2; seal.position.set(0, .58, .37); b.add(seal);
   b.traverse(o => { if (o.isMesh && o !== glass) o.castShadow = true; }); b.position.y = -.75; const rig = new THREE.Group(); rig.add(b); bottle.add(rig);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({map:GLOWW, color:0xffc040, transparent:true, opacity:.6, blending:THREE.AdditiveBlending, depthWrite:false, fog:false})), core = halo.clone(); core.material = halo.material.clone(); core.material.color.set(0xfff0b0); bottle.add(halo, core);
   const N = 40, sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N*3), 3)); const dust = new THREE.Points(sg, new THREE.PointsMaterial({map:GLOWW, color:0xffdc80, size:.2, transparent:true, opacity:.95, blending:THREE.AdditiveBlending, depthWrite:false, fog:false})); dust.frustumCulled = false; bottle.add(dust);
-  const light = new THREE.PointLight(0xffc050, 0, 9, 2); light.position.set(0, 1.4, 0); bottle.add(light); bottle.userData = {rig, halo, core, dust, light, N}; }
+  const light = new THREE.PointLight(0xffc050, 0, 9, 2); light.position.set(0, 1.4, 0); bottle.add(light);
+  // الرسالة اللي جواها
+  const ray = new THREE.Sprite(new THREE.SpriteMaterial({map:GLOWW, color:0xffd064, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, fog:false})); ray.position.y = 2.6; bottle.add(ray);
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.7, 14, 1), new THREE.MeshBasicMaterial({transparent:true, side:THREE.DoubleSide, fog:false})); note.visible = false; note.renderOrder = 8; bottle.add(note);
+  const ink = () => canTex(1024, 645, (x, w, h) => { const g = x.createRadialGradient(w/2, h/2, 40, w/2, h/2, w*.6); g.addColorStop(0, '#fff0c4'); g.addColorStop(.7, '#f3d08c'); g.addColorStop(1, '#b67a36'); x.fillStyle = g; x.fillRect(8, 18, w - 16, h - 36); x.lineWidth = 8; x.strokeStyle = '#7d4a1a'; x.strokeRect(36, 46, w - 72, h - 92); x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillStyle = '#a3170f'; x.font = '700 190px "El Messiri", serif'; x.fillText('إنذار رسمي', w/2, h*.42); x.fillStyle = '#4a2609'; x.font = '700 92px "El Messiri", serif'; x.fillText('العاصفة ' + stormIn(DEFAULT.daysLeft), w/2, h*.74); });
+  bottle.userData = {rig, halo, core, dust, light, N, lid, ray, note, ink}; }
 function updateBottle(t, wall){
   const on = duelDay() && !!data.messageBottleFound && t > BOT[0] - .05 && t < BOT[1], u = bottle.userData; bottle.visible = on; u.light.intensity = on ? .9 + .25*Math.sin(wall*3) : 0; if (!on) return;
-  const e = sm(BOT[0] - .2, BOT[0] + 1.35, t), f = 1 - e, g = .8 + .2*Math.sin(wall*3.2), k = .55 + .45*sm(31.8, 33.3, t);
+  const e = GD ? 1 : sm(BOT[0] - .2, BOT[0] + 1.35, t), f = 1 - e, g = .8 + .2*Math.sin(wall*3.2), op = GD && data.messageBottleOpened ? sm(16.05, 16.4, t) : 0, k = GD ? .5 + .9*op : .55 + .45*sm(31.8, 33.3, t);
+  if (GD){ const q = clamp((t - 16.05)/.75); u.lid.visible = q < 1; u.lid.position.set(q*1.1, q*2.6 - q*q*1.3, q*.5); u.lid.rotation.z = -q*5; u.ray.material.opacity = .5*op*g; u.ray.scale.set(2.2, 7*op + .01, 1); u.light.intensity += 1.6*op;
+    const n = sm(16.3, 16.85, t), w = sm(16.55, 16.95, t); u.note.visible = n > 0; if (n > 0 && !u.note.material.map){ u.note.material.map = u.ink(); u.note.material.needsUpdate = true; } u.note.position.set(0, .6 + 1.25*n + .04*Math.sin(wall*2), 0).addScaledVector(botO, .5*n); u.note.quaternion.copy(camera.quaternion); u.note.scale.set((.12 + .88*w)*(.4 + .6*n)*.8, (.4 + .6*n)*.8, 1); }
   bottle.position.copy(botP).addScaledVector(botO, f*4.2).addScaledVector(botT, -f*1.2); bottle.position.y += -.12*f + Math.sin(wall*2.6)*.16*f;
-  u.rig.rotation.set(0, Math.atan2(botO.x, botO.z), 0); u.rig.rotateZ(1.0 + .5*f*Math.sin(wall*2)); u.rig.rotateY(.25*Math.sin(wall*1.4)*f); u.rig.scale.setScalar(1.15);
+  u.rig.rotation.set(0, Math.atan2(botO.x, botO.z), 0); u.rig.rotateZ((GD ? .55 : 1.0) + .5*f*Math.sin(wall*2)); u.rig.rotateY(.25*Math.sin(wall*1.4)*f); u.rig.scale.setScalar(1.15);
   u.halo.scale.setScalar((4.4 + k)*g); u.halo.material.opacity = .3*k; u.core.scale.setScalar(1.8*g); u.core.material.opacity = .16*k;
   const a = u.dust.geometry.attributes.position; for (let i = 0; i < u.N; i++){ const ph = (wall*(.25 + (i % 5)*.04) + i*.377) % 1, r = .35 + (i % 7)*.16, q = i*2.4 + wall*.4; a.setXYZ(i, Math.cos(q)*r, -.1 + ph*2.2, Math.sin(q)*r); } a.needsUpdate = true;
 }
@@ -1285,6 +1378,28 @@ function dailyKeys(){
     const F = (f) => { K[K.length - 1].f = f; };
     // ١) الهوك: الجزيرة كاملة والعدّاد الذهبي فوقها
     const hk = (R, y, s) => new V3(PC.x, 0, PC.z).addScaledVector(caveD, R).addScaledVector(caveX, s).setY(y);
+    if (GD){
+      const v5 = (s, R, y, u) => gAt(u, s).addScaledVector(caveD, R).setY(y), sb5 = (a, s, y) => bp(HERO_A + a, s, y), bt5 = (o, s, y) => botP.clone().addScaledVector(botO, o).addScaledVector(botT, s).setY(y), st5 = G.star;
+      // الهوك: الجزيرة تحت الغيوم السودا
+      A(0, hk(88, 34, 10), hk(0, 5, 0)); A(GT5[0], hk(66, 25, 3), hk(0, 6, 0)); A(4.05, hk(62, 23, 0), hk(0, 6, 0)); A(4.05, hk(74, 17, -12), hk(0, 13, 0), 1); A(7.62, hk(66, 15, -5), hk(0, 13, 0));
+      // الطوب والحديد وهم بيركبوا على خيمة بالجبل
+      if (st5){ T.star = st5; const tb = (out, side, y) => st5.p.clone().addScaledVector(caveD, out).addScaledVector(caveX, side).setY(st5.p.y + y); A(7.62, tb(5.0, 1.7, 1.9), up(st5.p, .5), 1); A(SW[0], tb(4.1, .2, 1.6), up(st5.p, .42)); } else A(7.62, hk(60, 30, 0), hk(0, 4, 0), 1);
+      A(SW[0], hk(80, 60, 0), hk(0, 0, 0), 1); F(SFOV); A(SW[1], hk(80, 60, 0), hk(0, 0, 0));
+      // حاجز الموج
+      A(SW[1], sb5(.33, 1.2, 2.6), sb5(-.12, .94, 1.0), 1); A(BOT[0], sb5(.18, 1.18, 2.4), sb5(-.2, .94, 1.0));
+      A(BOT[0], bt5(6.6, .9, 2.5), bt5(0, 0, 1.0), 1); A(BOT[1], bt5(5.7, .2, 2.4), bt5(0, 0, 1.35));
+      // العاصفة قرّبت
+      A(BOT[1], hk(70, 9, 13), hk(0, 15, 0), 1); A(19.88, hk(61, 7, 8), hk(0, 15, 0));
+      A(19.88, hk(80, 44, 8), hk(2, 0, 0), 1); A(22.12, hk(66, 36, 4), hk(2, 0, 0));
+      A(22.12, hk(74, 20, -10), hk(0, 13, 0), 1); A(23.86, hk(70, 19, -6), hk(0, 13, 0));
+      const dp = gAt(15.4, 13.5), dq = (out, side, y) => dp.clone().addScaledVector(caveD, out).addScaledVector(caveX, side).setY(dp.y + y);
+      A(23.86, dq(6.2, 1.6, 1.7), dq(0, 0, .75), 1); A(26.92, dq(5.4, -1.2, 1.6), dq(0, 0, .8));
+      A(26.92, hk(84, 44, -8), hk(2, 0, 0), 1); A(30.12, hk(76, 40, -3), hk(2, 0, 0));
+      A(30.12, hk(76, 16, 12), hk(0, 13, 0), 1); A(34, hk(66, 14, 6), hk(0, 13, 0));
+      A(34, dq(7.4, 1.9, 1.35), dq(0, 0, 1.15), 1); A(37, dq(6.5, .2, 1.2), dq(0, 0, 1.25)); A(CARD_AT, dq(6.9, -.15, 1.3), dq(0, 0, 1.6));
+      A(CARD_AT, hk(86, 46, -8), hk(4, -8, 0), 1); A(data.duration, hk(80, 44, -2), hk(4, -8, 0));
+      K.tension = .5; return K;
+    }
     A(0, hk(92, 47, 9), hk(6, -2, 0)); A(SW[0], hk(82, 43, 2), hk(6, -2, 0));
     // ٢) صفوف الشط وبعدين صفوف الجبل (الحركة الدقيقة بـ sweepCam)
     A(SW[0], hk(80, 60, 0), hk(0, 0, 0), 1); F(SFOV); A(SW[1], hk(80, 60, 0), hk(0, 0, 0));
@@ -1417,8 +1532,9 @@ function tick(now){
   storm += ((data.stormMode ? 1 : 0) - storm) * Math.min(1, dt*1.4);
   // اليومي: من الثانية 6 السما بتميل للغروب الداكن والموج والريح بيعلوا شوي، وبترجع تفتح شوي وقت الدعوة
   const ts = story4(t), gk = Math.max(gustK(ts), 0);
-  blueK = duelDay() ? .34 + .3*sm(2.8, 5.5, ts) - .22*sm(6, 7, ts) + .28*sm(18.8, 20.2, ts)*(1 - .6*sm(22.8, 24, ts)) : supplyDay() ? .12 + .5*sm(rt(6.8), rt(8.2), t)*(1 - .75*sm(rt(9.8), rt(11), t)) + .5*sm(rt(15.8), rt(17.2), t) : caveDay() ? .3 + .6*sm(rt(5.6), rt(9), t) : 0;
-  const dusk = duelDay() ? .12 + .14*sm(2.8, 5.5, ts) - .1*sm(6, 7, ts) + .2*sm(18.8, 20.2, ts)*(1 - .6*sm(22.8, 24, ts)) : supplyDay() ? .16*sm(rt(15.8), rt(17), t) : caveDay() ? .12*sm(rt(11.5), rt(13), t) : story() ? .42 * sm(rt(6), rt(7.4), t) * (1 - .55*sm(rt(14), rt(15.4), t)) : daily() ? .7 * sm(rt(6), rt(7.6), t) * (1 - .5*sm(rt(10.2), rt(12), t)) : 0;
+  const s5 = GD ? sm(15.8, 18, t)*(1 - .5*sm(19.8, 20.6, t)) + .6*sm(33.8, 35, t)*(1 - sm(39.6, 40.4, t)) : 0;
+  blueK = GD ? .4 + .35*s5 : duelDay() ? .34 + .3*sm(2.8, 5.5, ts) - .22*sm(6, 7, ts) + .28*sm(18.8, 20.2, ts)*(1 - .6*sm(22.8, 24, ts)) : supplyDay() ? .12 + .5*sm(rt(6.8), rt(8.2), t)*(1 - .75*sm(rt(9.8), rt(11), t)) + .5*sm(rt(15.8), rt(17.2), t) : caveDay() ? .3 + .6*sm(rt(5.6), rt(9), t) : 0;
+  const dusk = GD ? .15 + .27*s5 : duelDay() ? .12 + .14*sm(2.8, 5.5, ts) - .1*sm(6, 7, ts) + .2*sm(18.8, 20.2, ts)*(1 - .6*sm(22.8, 24, ts)) : supplyDay() ? .16*sm(rt(15.8), rt(17), t) : caveDay() ? .12*sm(rt(11.5), rt(13), t) : story() ? .42 * sm(rt(6), rt(7.4), t) * (1 - .55*sm(rt(14), rt(15.4), t)) : daily() ? .7 * sm(rt(6), rt(7.6), t) * (1 - .5*sm(rt(10.2), rt(12), t)) : 0;
   const sk = Math.max(storm, dusk);
   waveT += dt*(1 + gk*.4); U.uTime.value = waveT; U.uStorm.value = sk;
   // الشمس تغيب ببطء
@@ -1455,7 +1571,7 @@ function tick(now){
   for (const p of palms){ const amp = lerp(.035, .2, Math.max(storm, dusk*.5, gk*.45)); p.crown.rotation.z = Math.sin((gk ? windT*.8 : wall)*1.3 + p.ph)*amp + storm*.22 + gk*.09; p.crown.rotation.x = Math.sin(wall*1.1 + p.ph*2)*amp*.6; p.g.rotation.z = Math.sin(wall*.9 + p.ph)*amp*.15 + storm*.05; }
   // طيور
   birdMat.opacity = 1 - storm; birds.forEach(b => {
-    b.m.visible = storm < .95;
+    b.m.visible = storm < .95 && !(GD && shotOf(t) === 'rows');
     const a = b.ph + wall*b.sp, y = Math.sin(wall*b.f + b.ph)*.55;
     b.m.position.set(Math.cos(a)*b.r, b.h + Math.sin(wall*.5 + b.ph)*2, Math.sin(a)*b.r); b.m.rotation.y = -a;
     const p = b.m.geometry.attributes.position.array;
@@ -1495,7 +1611,7 @@ function tick(now){
         if (hit(rt(6.9))) SND.chest(); if (hit(rt(6.9)) || hit(rt(9.4))) SND.whoosh(); if (!data.mix && hit(rt(9.95))) SND.thunder(.5); if (hit(rt(farFlash[0][0])) || hit(rt(farFlash[1][0]))) SND.thunder(.35); }
       if (supplyDay()){ const hit = x => x > pt && x <= t; if (hit(rt(10.7))) SND.chest(); for (const [x] of flashes()) if (hit(rt(x))) SND.thunder(.35);
         if (T && T.boost) for (const it of T.boost.own) if (it.bo < 8 && hit(landAt(it) + .1)) SND.knock(.8); }
-      if (duelDay()){ const ps = story4(pt), hit = x => x > ps && x <= ts; for (const [x] of flashes()) if (hit(x)) SND.thunder(.32); if (hit(HIT)) SND.thunder(.75); if (pt < 29.6 && t >= 29.6) SND.falcon(); for (const x of [31.62, 33.6]) if (pt < x && t >= x) SND.glass(); for (const x of [17.8, 18.15, 18.5, 18.85, 23.2, 23.45, 23.7, 23.95, 24.2, 24.45]) if (hit(x)) SND.knock(.8); }
+      if (duelDay()){ const ps = story4(pt), hit = x => x > ps && x <= ts; for (const [x] of flashes()) if (hit(x)) SND.thunder(.32); if (hit(HIT)) SND.thunder(.75); if (GD) gameSfx(x => x > pt && x <= t); else { if (pt < 29.6 && t >= 29.6) SND.falcon(); for (const x of [31.62, 33.6]) if (pt < x && t >= x) SND.glass(); } for (const x of [17.8, 18.15, 18.5, 18.85, 23.2, 23.45, 23.7, 23.95, 24.2, 24.45]) if (hit(x)) SND.knock(.8); }
       if (T && T.star && chestDay()) for (let k = 0; k < 3; k++){ const x = guardAt() + k*guardGap() + .4; if (x > pt && x <= t) SND.pluck(); }
     }
     SND.update({dt, wall, storm, dusk:Math.max(dusk, gk*.6), near:1 - clamp((camera.position.y - 3)/70), heroNear:1 - clamp((camera.position.distanceTo(hp) - 4)/14)});
@@ -1616,7 +1732,7 @@ function pick(x, y){
   let best = null, bs = 1e9;
   for (const it of T.items){ _b.copy(it.p).y += .38; const z = depth(_b); if (z < .5) continue; const q = toPx(_b, _a), rad = Math.max(24, .62*H2()/(2*z*Math.tan(camera.fov*Math.PI/360))), d = Math.hypot(q.x - x, q.y - y); if (d > rad || !tentSeen(it.p)) continue; const s = d + z*.4; if (s < bs){ bs = s; best = it; } }
   if (best) return openTent(best);
-  if (bottle.visible){ _b.copy(bottle.position).y += .4; const q = toPx(_b, _a); if (depth(_b) > .5 && Math.hypot(q.x - x, q.y - y) < 34) return say('زجاجة مختومة رماها الموج… شو فيها؟ بنفتحها بالحلقة الجاية', 5); }
+  if (bottle.visible){ _b.copy(bottle.position).y += .4; const q = toPx(_b, _a); if (depth(_b) > .5 && Math.hypot(q.x - x, q.y - y) < 34) return say(data.messageBottleOpened ? `انفتحت الزجاجة، وجواها إنذار رسمي: العاصفة ${stormIn(data.daysLeft)}!` : 'زجاجة مختومة رماها الموج… شو فيها؟ بنفتحها بالحلقة الجاية', 5); }
   if (sel) closeSheet();
 }
 
@@ -1672,12 +1788,12 @@ WEB.labels = dt => {
 let drawn = null, cntS = null;
 WEB.travelers = (t, wall, storm) => {
   if (drawn !== T){ drawn = T; WEB.still = false; updateTravelers(t, 0, 0); WEB.still = true; cntS = counts(); renderer.shadowMap.needsUpdate = true; }
-  T.glows.material.size = 2.3*(.9 + .1*Math.sin(wall*9)*Math.sin(wall*5.3)); updateDuel(story4(t), wall); return cntS;
+  T.glows.material.size = 2.3*(.9 + .1*Math.sin(wall*9)*Math.sin(wall*5.3)); updateDuel(story4(t), wall); for (const q of T.looks) q.tick(wall); return cntS;
 };
 let hawk = 0;
 WEB.world = (t, wall, dt, gk) => {
   updateChest(t, wall); updateCave(t, wall); updateWind(dt, gk);
-  updateBottle(33.6, wall); bottle.visible = !!data.messageBottleFound;
+  updateBottle(GD ? BOT[1] - .05 : 33.6, wall); bottle.visible = !!data.messageBottleFound;
   // الصقر بيلف فوق القمة
   hawk += dt*.26; const ctr = (T.duel && T.duel.peak) || new V3(PC.x, 10, PC.z), at = (a, o) => o.set(ctr.x + Math.cos(a)*11, ctr.y + 6.4 + Math.sin(a*1.7)*1.1, ctr.z + Math.sin(a)*9);
   falcon.visible = true; at(hawk, falcon.position); falcon.lookAt(at(hawk + .03, _a)); falcon.rotateZ(.3); const fl = Math.sin(hawk*2.3) > .1 ? Math.sin(wall*13)*.5 : .1 + Math.sin(wall*4)*.06; for (const q of falcon.userData.wings){ q.w.rotation.z = q.s*(fl + .08); q.tip.rotation.z = q.s*(fl*.6 - .1); }
@@ -1790,7 +1906,7 @@ function start(){
   });
 }
 /* ---------- الإضافات ---------- */
-const API = {keep:[], badged:[], focus:false, THREE, scene, camera, renderer, canvas, sky, palms, H, islandR, PC, caveD, caveX, gAt, rng, clamp, sm, lerp, mergeGeo, rod, canTex, rr, GLOWW, TS, SAFE:E('find'),
+const API = {keep:[], badged:[], focus:false, THREE, LOOT, CLOTHS, ADDS, DRAW, paintCloth, makeLook, scene, camera, renderer, canvas, sky, palms, H, islandR, PC, caveD, caveX, gAt, rng, clamp, sm, lerp, mergeGeo, rod, canTex, rr, GLOWW, TS, SAFE:E('find'),
   T:() => T, S, walk, hook:(k, f) => HOOK[k].push(f), E, el, say, sheet, closeSheet, closeBtn, openTent, select, go, mk, nearTent, copy, uniq, linkOf, resize:() => { resize(); lensKey = ''; }, halo, goldSign};
 function plug(){ const Q = window.JAZIRA_FEATURES || [], run = f => { try { f(API); } catch(e){ console.error('إضافة', f.name, e); } }; Q.forEach(run); window.JAZIRA_FEATURES = {push:run}; }
 window.jazira = {S, T:() => T, WEB, walk, renderer, search, jump, data:() => data};

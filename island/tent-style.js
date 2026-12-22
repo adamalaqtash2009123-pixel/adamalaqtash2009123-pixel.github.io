@@ -2,66 +2,17 @@
    الأقمشة والإضافات اللي بتنفتح من كنوز الزينة (treasures.js). بتبيّن عند صاحب الموبايل بس، ومعها صورة للستوري. */
 (window.JAZIRA_FEATURES = window.JAZIRA_FEATURES || []).push(function tentStyle(A){
 const {THREE, scene, camera, H, rod, mergeGeo, el, E, loot} = A, V3 = THREE.Vector3; if (!loot) return;
-const {box, save, btn, head, NAMES} = loot, CLOTHS = ['cloth_sunset', 'cloth_night', 'cloth_sea', 'cloth_desert', 'cloth_emerald'], ADDS = ['add_flag', 'add_lights', 'add_lantern', 'add_rug', 'add_royal'];
+const {box, save, btn, head, NAMES} = loot, {CLOTHS, ADDS, DRAW} = A;
 box.wear = {cloth:box.wear.cloth || null, add:Array.isArray(box.wear.add) ? box.wear.add : []};
 
-/* ---------- رسم القماش ---------- */
-const grad = (x, w, h, ...c) => { const g = x.createLinearGradient(0, 0, 0, h); c.forEach((k, i) => g.addColorStop(i/(c.length - 1), k)); x.fillStyle = g; x.fillRect(0, 0, w, h); };
-const wavy = (x, w, y, a, n, c, lw) => { x.beginPath(); for (let i = 0; i <= w; i += 4) x.lineTo(i, y + Math.sin(i/w*Math.PI*2*n)*a); x.strokeStyle = c; x.lineWidth = lw; x.stroke(); };
-const star = (x, X, Y, r) => { x.beginPath(); for (let i = 0; i < 8; i++){ const q = i%2 ? r*.38 : r, a = i*Math.PI/4; x.lineTo(X + Math.cos(a)*q, Y + Math.sin(a)*q); } x.closePath(); x.fill(); };
-const DRAW = {
-  none:(x, w, h) => grad(x, w, h, '#f7e8c8', '#e2c48c'),
-  cloth_sunset:(x, w, h) => { grad(x, w, h, '#5b2a6e', '#c8425a', '#ff8a3c', '#ffc95e'); x.fillStyle = '#ffe9a8'; for (const X of [w*.25, w*.75]){ x.beginPath(); x.arc(X, h*.72, 44, Math.PI, 0); x.fill(); } for (const [y, c] of [[.74, '#b8324f'], [.82, '#8c2a62'], [.9, '#5b2a6e']]){ x.fillStyle = c; x.fillRect(0, h*y, w, 10); } },
-  cloth_night:(x, w, h) => { grad(x, w, h, '#0d1440', '#26348c', '#5a4bb0'); x.fillStyle = '#fff4c4'; for (let i = 0; i < 34; i++) star(x, (i*83) % w, 12 + (i*47) % (h - 30), 4 + (i%4)*3); for (const X of [w*.3, w*.8]){ x.fillStyle = '#ffe9a8'; x.beginPath(); x.arc(X, h*.42, 26, 0, 7); x.fill(); x.fillStyle = '#1b2670'; x.beginPath(); x.arc(X + 13, h*.39, 23, 0, 7); x.fill(); } },
-  cloth_sea:(x, w, h) => { grad(x, w, h, '#7ff0df', '#1fb5ad', '#0b6f86'); for (let i = 0; i < 6; i++) wavy(x, w, h*(.16 + i*.15), 8, 6, i%2 ? '#e6fffa' : '#0d8f94', i%2 ? 6 : 9); },
-  cloth_desert:(x, w, h) => { grad(x, w, h, '#ffdf8a', '#e0a136', '#a8661f'); for (let i = 0; i < 5; i++) wavy(x, w, h*(.3 + i*.15), 14, 2 + i%2, i%2 ? '#8a5218' : '#fff0bd', 5); x.fillStyle = '#7d4f1d'; for (let i = 0; i < 12; i++){ x.save(); x.translate(i*w/12 + 20, 22); x.rotate(Math.PI/4); x.fillRect(-9, -9, 18, 18); x.restore(); } },
-  cloth_emerald:(x, w, h) => { grad(x, w, h, '#36c878', '#128a50', '#07492f'); const s = 64; for (let r = 0; r*s*.5 < h; r++) for (let c = -1; c*s < w; c++){ const X = c*s + (r%2)*s/2, Y = r*s*.5; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + s/2, Y + s/2); x.lineTo(X, Y + s); x.closePath(); x.fillStyle = (r + c)%2 ? 'rgba(190,255,215,.28)' : 'rgba(0,40,24,.28)'; x.fill(); } }
-};
-function royal(x, w, h){
-  x.fillStyle = x.strokeStyle = '#ffdc7a'; for (const y of [8, h - 22]) x.fillRect(0, y, w, 12); x.lineWidth = 5;
-  for (let i = 0; i < 8; i++){ const X = (i + .5)*w/8, Y = h*.5; x.beginPath(); x.moveTo(X, Y - 46); x.lineTo(X + 26, Y); x.lineTo(X, Y + 46); x.lineTo(X - 26, Y); x.closePath(); x.stroke(); star(x, X, Y, 17); for (const k of [-1, 1]){ x.beginPath(); x.arc(X + k*w/16, Y, 7, 0, 7); x.fill(); } }
-}
-const paintCloth = (id, r) => (x, w, h) => { (DRAW[id] || DRAW.none)(x, w, h); if (r) royal(x, w, h); };
-
 /* ---------- المجسّم ---------- */
-// القماش فوق ألواح الخشب والحبال، عشان يبيّن حتى على الخيمة المحصّنة
-const W = .98, TOP = 1.4, D = 1.02, LOW = .16;
-function clothGeo(){
-  const P = [], U = [], quad = (a, b, c, d, u) => { P.push(...a, ...b, ...c, ...a, ...c, ...d); U.push(...u[0], ...u[1], ...u[2], ...u[0], ...u[2], ...u[3]); };
-  for (const s of [-1, 1]){ const a = [s*W, LOW, D*s], b = [s*W, LOW, -D*s], c = [0, TOP, -D*s], d = [0, TOP, D*s]; quad(a, b, c, d, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
-  for (const s of [-1, 1]) for (const k of [-1, 1]){      // شرايط القماش حوالين الباب
-    const a = [k*W, LOW, D*s], d = [0, TOP, D*s], b = [k*W*.5, LOW, D*s], c = [0, TOP*.72, D*s]; quad(a, b, c, d, [[0, 0], [.14, 0], [.14, .7], [0, 1]]); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); return g;
-}
-const CG = clothGeo(), solidM = new THREE.MeshStandardMaterial({vertexColors:true, flatShading:true, roughness:.85, emissive:0x5a3a18, emissiveIntensity:.3});
-const add = (c, s, o) => new THREE.Sprite(new THREE.SpriteMaterial({map:A.GLOWW, color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
-let now = null;
-function strip(){ if (!now) return; scene.remove(now.g); now.g.traverse(o => { if (o.geometry && o.geometry !== CG && !o.isSprite) o.geometry.dispose(); if (o.material && o.material !== solidM){ if (o.material.map && o.material.map !== A.GLOWW) o.material.map.dispose(); o.material.dispose(); } }); now = null; }
+// القماش والإضافات نفسها بالريل والموقع (makeLook بـ index.html). تصميم المسافر الرسمي (look) بيبيّن للكل، وتجربتك إنت بتبيّن بدله عندك بس
+let now = null; const official = it => (A.T().looks || []).filter(q => q.it === it);
+function strip(){ if (!now) return; for (const q of official(now.it)) q.g.visible = true; now.free(); now = null; }
 const tentOf = n => n && A.T().items.find(it => A.uniq(it.t.name) === n);
 function dress(){
   strip(); const it = tentOf(box.me), w = box.wear, on = k => w.add.includes(k) && loot.has(k), cloth = w.cloth && loot.has(w.cloth) ? w.cloth : null; if (!it || !cloth && !ADDS.some(on)) return;
-  const g = new THREE.Group(), t = new THREE.Group(), N = {g, it, pos:it.p}; g.position.copy(it.p); g.rotation.y = it.rot; t.scale.setScalar(it.sc); g.add(t); now = N;
-  const mesh = (geo, m = solidM) => { const q = new THREE.Mesh(geo, m); q.castShadow = true; return q; };
-  if (cloth || on('add_royal')){ const tx = A.canTex(512, 256, paintCloth(cloth, on('add_royal'))), m = new THREE.MeshStandardMaterial({map:tx, emissiveMap:tx, emissive:0xffffff, emissiveIntensity:.42, side:THREE.DoubleSide, roughness:.9}); t.add(mesh(CG, m)); }
-  if (on('add_flag')){
-    t.add(mesh(mergeGeo([[rod([1.02, -.2, -.55], [1.02, 2.15, -.55], .035), '#6b4526'], [new THREE.IcosahedronGeometry(.07, 0).translate(1.02, 2.2, -.55), '#ffd45e']])));
-    const fg = new THREE.PlaneGeometry(.74, .44, 8, 2).translate(.39, 0, 0), f = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({color:0xff5a3c, emissive:0xe8482f, emissiveIntensity:.45, side:THREE.DoubleSide, roughness:.9})); f.position.set(1.04, 1.88, -.55); t.add(f); N.flag = {f, b:fg.attributes.position.array.slice()};
-  }
-  if (on('add_lights')){
-    const pts = [], line = []; for (const s of [-1, 1]){ const a = new V3(0, 1.46, 1.08), b = new V3(s*1.2, .72, 1.12); for (let i = 0; i <= 7; i++){ const u = i/7, p = a.clone().lerp(b, u); p.y -= Math.sin(u*Math.PI)*.2; line.push(p); if (i) pts.push(p); } if (s < 0) line.reverse(); }
-    t.add(mesh(mergeGeo([-1, 1].map(s => [rod([s*1.2, -.2, 1.12], [s*1.2, .76, 1.12], .035), '#8a5a30'])))); t.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), new THREE.LineBasicMaterial({color:0x3a2a1a})));
-    N.bulbs = pts.map((p, i) => { const c = [0xffd45e, 0xff7b54, 0x7fe0c3, 0xff9ad5][i%4], s = add(c, 0, .95), k = new THREE.Sprite(new THREE.SpriteMaterial({map:A.GLOWW, color:0xffffff, transparent:true, depthWrite:false, fog:false, blending:THREE.AdditiveBlending})); s.scale.setScalar(.34); k.scale.setScalar(.12); s.position.copy(p); k.position.copy(p); t.add(s, k); return s; });
-  }
-  if (on('add_lantern')){
-    t.add(mesh(mergeGeo([[rod([-.98, -.2, 1.25], [-.98, 1.15, 1.25], .04), '#5f4329'], [rod([-.98, 1.12, 1.25], [-.68, 1.12, 1.25], .03), '#5f4329'], [new THREE.ConeGeometry(.13, .1, 6).translate(-.7, 1.02, 1.25), '#2c3946'], [new THREE.CylinderGeometry(.1, .12, .04, 6).translate(-.7, .74, 1.25), '#2c3946']])));
-    const l = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .22, 6).translate(-.7, .87, 1.25), new THREE.MeshBasicMaterial({color:0x8fd8ff, fog:false})), s = add(0x3fa8ff, 0, .8); s.position.set(-.7, .87, 1.3); s.scale.setScalar(1.5); t.add(l, s); N.lan = s;
-  }
-  if (on('add_rug')){
-    const rg = new THREE.PlaneGeometry(.62, .95, 4, 10).rotateX(-Math.PI/2), P = rg.attributes.position, c = Math.cos(it.rot), s = Math.sin(it.rot);      // بتنفرش حسب ميلان الأرض
-    for (let i = 0; i < P.count; i++){ const x = P.getX(i), z = P.getZ(i) + 1.12, X = it.p.x + x*c + z*s, Z = it.p.z - x*s + z*c, deck = it.deck && Math.abs(x) < .68 && z < .65; P.setXYZ(i, x, (deck ? 0 : Math.max(H(X, Z), H(X + .15, Z), H(X, Z + .15)) - it.p.y) + .05, z); }
-    rg.computeVertexNormals(); const tx = A.canTex(128, 196, (x, w, h) => { x.fillStyle = '#a8283a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#f2d27a'; x.lineWidth = 7; x.strokeRect(9, 9, w - 18, h - 18); x.lineWidth = 3; x.strokeRect(20, 20, w - 40, h - 40); x.fillStyle = '#f2d27a'; for (const y of [.25, .5, .75]){ x.save(); x.translate(w/2, h*y); x.rotate(Math.PI/4); x.fillRect(-15, -15, 30, 30); x.fillStyle = '#1d4e89'; x.fillRect(-8, -8, 16, 16); x.restore(); } });
-    const r = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({map:tx, emissiveMap:tx, emissive:0xffffff, emissiveIntensity:.35, side:THREE.DoubleSide, roughness:1})); r.receiveShadow = true; g.add(r);
-  }
+  now = A.makeLook(it, cloth, ADDS.filter(on)); for (const q of official(it)) q.g.visible = false; const g = now.g;
   scene.add(g); A.renderer.shadowMap.needsUpdate = true;
 }
 // أحسن زاوية للخيمة: ما في نخلة ولا خيمة قدامها
@@ -77,9 +28,7 @@ function palmsOff(p){ for (const g of cut) g.visible = true; const T = A.T().gro
 let busy = false;      // التخصيص مفتوح: الهالة بتخفّ عشان تبيّن الألوان
 A.hook('tick', (dt, wall) => {
   A.focus = busy; if (busy) A.halo.visible = false; if (!now) return; now.g.visible = camera.position.distanceTo(now.pos) < 90;
-  if (now.flag){ const P = now.flag.f.geometry.attributes.position, b = now.flag.b; for (let i = 0; i < P.count; i++) P.setZ(i, Math.sin(b[i*3]*6 - wall*5)*.09*b[i*3]); P.needsUpdate = true; }
-  if (now.bulbs) now.bulbs.forEach((s, i) => { s.material.opacity = .55 + .45*Math.sin(wall*2.6 + i*1.9); });
-  if (now.lan) now.lan.scale.setScalar(1.45 + .12*Math.sin(wall*3.1));
+  now.tick(wall);
 });
 A.hook('close', () => { busy = false; palmsOff(); });
 
